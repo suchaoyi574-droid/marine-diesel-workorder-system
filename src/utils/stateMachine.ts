@@ -51,14 +51,12 @@ export function getEligibleDispatchPersonnel(
   filteredOut: Personnel[];
   ruleSummary: string;
 } {
-  // 派工对象池：在岗的维修人员（role === 'technician'）
-  const activeTechnicians = personnel.filter(
-    (p) => p.active && p.role === 'technician'
-  );
-  const eligible = activeTechnicians.filter((p) =>
+  // 派工对象池：全部在岗运维人员（按技能等级与故障等级严格匹配，与 staff.csv 可处理故障等级一致）
+  const activeStaff = personnel.filter((p) => p.active);
+  const eligible = activeStaff.filter((p) =>
     canPersonnelHandleFault(p.skillLevel, faultLevel)
   );
-  const filteredOut = activeTechnicians.filter(
+  const filteredOut = activeStaff.filter(
     (p) => !canPersonnelHandleFault(p.skillLevel, faultLevel)
   );
 

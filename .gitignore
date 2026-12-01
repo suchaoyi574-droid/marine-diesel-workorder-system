@@ -9,6 +9,9 @@ dist/
 *.log
 npm-debug.log*
 scripts/.tmp-*
+server/.tmp-*
+data/*.db-wal
+data/*.db-shm
 
 # Environment & IDE
 .env

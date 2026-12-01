@@ -74,6 +74,7 @@ const NAV_ITEMS: NavItem[] = [
 const AppShell: React.FC = () => {
   const {
     state,
+    dbStatus,
     currentUser,
     activeMenu,
     setActiveMenu,
@@ -189,12 +190,28 @@ const AppShell: React.FC = () => {
 
         {renderNavLinks()}
 
-        {/* 底部当前角色摘要与存储状态 */}
-        <div className="p-3.5 border-t border-white/10 bg-navy-950/60 space-y-2 text-[11px]">
-          <div className="flex items-center gap-2 text-slate-300">
+        {/* 底部当前存储/数据库状态 */}
+        <div className="p-3.5 border-t border-white/10 bg-navy-950/60 space-y-1.5 text-[11px]">
+          <div className="flex items-center gap-2 text-slate-200">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                dbStatus.mode === 'sqlite'
+                  ? 'bg-emerald-400 animate-pulse'
+                  : 'bg-sky-400'
+              }`}
+            />
             <HardDrive className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate">本地持久化已开启 · 刷新不丢失</span>
+            <span className="truncate font-medium" data-testid="storage-mode-badge">
+              {dbStatus.mode === 'sqlite'
+                ? 'SQLite 关系数据库已连接'
+                : '本地存储模式 · 刷新不丢失'}
+            </span>
           </div>
+          {dbStatus.mode === 'sqlite' && (
+            <div className="text-emerald-300/90 font-mono text-[10px] truncate">
+              marine_diesel.db · {dbStatus.dbSizeKB ?? 0} KB
+            </div>
+          )}
           <div className="text-slate-400 font-mono text-[10px]">
             最近同步：{state.lastModifiedAt}
           </div>
@@ -281,7 +298,7 @@ const AppShell: React.FC = () => {
                     .filter((p) => p.role === 'admin')
                     .map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} · 管理员 ({p.skillLevel})
+                        {p.name} · {p.jobTitle} / 管理员 ({p.skillLevel})
                       </option>
                     ))}
                 </optgroup>
@@ -290,7 +307,7 @@ const AppShell: React.FC = () => {
                     .filter((p) => p.role === 'supervisor')
                     .map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} · 维修主管 ({p.skillLevel})
+                        {p.name} · {p.jobTitle} / 维修主管 ({p.skillLevel})
                       </option>
                     ))}
                 </optgroup>
@@ -299,7 +316,7 @@ const AppShell: React.FC = () => {
                     .filter((p) => p.role === 'technician')
                     .map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} · 维修人员 ({p.skillLevel})
+                        {p.name} · {p.jobTitle} / 维修人员 ({p.skillLevel})
                       </option>
                     ))}
                 </optgroup>

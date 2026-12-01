@@ -3,6 +3,7 @@ import {
   SEED_ENGINES,
   SEED_FAULTS,
   SEED_PERSONNEL,
+  SEED_SPARE_CATALOG,
   SEED_SYSTEMS,
   SEED_WORK_ORDERS,
 } from '../data/seedData';
@@ -13,9 +14,9 @@ import type {
 } from '../types';
 import { formatTimestamp } from './stateMachine';
 
-export const APP_STORAGE_KEY = 'marine_diesel_woms_state_v1';
-export const SNAPSHOTS_STORAGE_KEY = 'marine_diesel_woms_snapshots_v1';
-export const SCHEMA_VERSION = '1.0.0';
+export const APP_STORAGE_KEY = 'marine_diesel_woms_state_v2';
+export const SNAPSHOTS_STORAGE_KEY = 'marine_diesel_woms_snapshots_v2';
+export const SCHEMA_VERSION = '2.0.0';
 
 function deepClone<T>(val: T): T {
   return JSON.parse(JSON.stringify(val)) as T;
@@ -28,6 +29,7 @@ export function createSeedAppState(): AppDataState {
     engines: deepClone(SEED_ENGINES),
     systems: deepClone(SEED_SYSTEMS),
     components: deepClone(SEED_COMPONENTS),
+    spareCatalog: deepClone(SEED_SPARE_CATALOG),
     faults: deepClone(SEED_FAULTS),
     personnel: deepClone(SEED_PERSONNEL),
     workOrders: deepClone(SEED_WORK_ORDERS),
@@ -68,8 +70,14 @@ export function loadPersistedState(): AppDataState {
       engines: parsed.engines,
       systems: parsed.systems,
       components: parsed.components,
+      spareCatalog: Array.isArray(parsed.spareCatalog)
+        ? parsed.spareCatalog
+        : deepClone(SEED_SPARE_CATALOG),
       faults: parsed.faults,
-      personnel: parsed.personnel.length > 0 ? parsed.personnel : deepClone(SEED_PERSONNEL),
+      personnel:
+        parsed.personnel.length > 0
+          ? parsed.personnel
+          : deepClone(SEED_PERSONNEL),
       workOrders: parsed.workOrders,
       lastModifiedAt: parsed.lastModifiedAt || formatTimestamp(),
     };
@@ -99,6 +107,7 @@ export function buildBackupPayload(
     engines: state.engines,
     systems: state.systems,
     components: state.components,
+    spareCatalog: state.spareCatalog,
     faults: state.faults,
     personnel: state.personnel,
     workOrders: state.workOrders,
@@ -118,7 +127,6 @@ export function loadLocalSnapshots(): LocalSnapshotRecord[] {
 
 export function saveLocalSnapshots(records: LocalSnapshotRecord[]): boolean {
   try {
-    // 最多保留最近 10 条本地快照以防 localStorage 超额
     window.localStorage.setItem(
       SNAPSHOTS_STORAGE_KEY,
       JSON.stringify(records.slice(0, 10))

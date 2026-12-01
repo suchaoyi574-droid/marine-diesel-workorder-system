@@ -1,0 +1,223 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ALLOWED_PREVIEW_TABLES, MarineDieselDB } from './db.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST_DIR = path.join(ROOT, 'dist');
+const PORT = Number(process.env.PORT || 3001);
+const HOST = process.env.HOST || '127.0.0.1';
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > 20 * 1024 * 1024) {
+        reject(new Error('请求体超过 20MB 限制'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch (err) {
+        reject(new Error(`无效 JSON 请求体：${err.message}`));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+export async function createAppServer({ dbPath } = {}) {
+  const db = new MarineDieselDB(dbPath);
+  await db.ensureSeeded();
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const pathname = urlObj.pathname;
+
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        });
+        res.end();
+        return;
+      }
+
+      // ================= REST API =================
+      if (pathname === '/api/health' && req.method === 'GET') {
+        return sendJson(res, 200, { status: 'ok', ...db.getDbStats() });
+      }
+
+      if (pathname === '/api/state' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          state: db.getFullState(),
+          snapshots: db.getSnapshots(),
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname === '/api/state' && req.method === 'PUT') {
+        const body = await readJsonBody(req);
+        if (!body || !Array.isArray(body.engines)) {
+          return sendJson(res, 400, { error: '缺少完整的业务状态数据' });
+        }
+        const saved = db.saveFullState(body);
+        return sendJson(res, 200, {
+          ok: true,
+          lastModifiedAt: saved.lastModifiedAt,
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname === '/api/db/stats' && req.method === 'GET') {
+        return sendJson(res, 200, db.getDbStats());
+      }
+
+      if (pathname.startsWith('/api/db/table/') && req.method === 'GET') {
+        const tableName = decodeURIComponent(
+          pathname.replace('/api/db/table/', '')
+        );
+        if (!ALLOWED_PREVIEW_TABLES.includes(tableName)) {
+          return sendJson(res, 400, { error: `非法表名：${tableName}` });
+        }
+        const limit = Number(urlObj.searchParams.get('limit') || 50);
+        const rows = db.previewTable(tableName, limit);
+        return sendJson(res, 200, { table: tableName, count: rows.length, rows });
+      }
+
+      if (pathname === '/api/db/download' && req.method === 'GET') {
+        if (!fs.existsSync(db.dbPath)) {
+          return sendJson(res, 404, { error: '数据库文件尚未生成' });
+        }
+        const buf = fs.readFileSync(db.dbPath);
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': 'attachment; filename="marine_diesel.db"',
+          'Content-Length': buf.length,
+        });
+        res.end(buf);
+        return;
+      }
+
+      if (pathname === '/api/snapshots' && req.method === 'POST') {
+        const record = await readJsonBody(req);
+        if (!record?.id || !record?.payload) {
+          return sendJson(res, 400, { error: '快照数据格式无效' });
+        }
+        db.saveSnapshot(record);
+        return sendJson(res, 200, {
+          ok: true,
+          snapshots: db.getSnapshots(),
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname.startsWith('/api/snapshots/') && req.method === 'DELETE') {
+        const id = decodeURIComponent(pathname.replace('/api/snapshots/', ''));
+        db.deleteSnapshot(id);
+        return sendJson(res, 200, {
+          ok: true,
+          snapshots: db.getSnapshots(),
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname === '/api/clear-orders' && req.method === 'POST') {
+        const ts = db.clearWorkOrders();
+        return sendJson(res, 200, {
+          ok: true,
+          lastModifiedAt: ts,
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname === '/api/reset' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const state = await db.resetToSeed(body?.currentUserId);
+        return sendJson(res, 200, {
+          ok: true,
+          state,
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname.startsWith('/api/')) {
+        return sendJson(res, 404, { error: `未找到 API 路由：${pathname}` });
+      }
+
+      // ================= 静态托管构建产物 (dist/) =================
+      const safeRel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+      let filePath = path.join(DIST_DIR, safeRel);
+      if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(DIST_DIR, 'index.html');
+      }
+      if (!fs.existsSync(filePath)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('请先运行 npm run build 生成 dist/ 静态页面。');
+        return;
+      }
+
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      });
+      fs.createReadStream(filePath).pipe(res);
+    } catch (err) {
+      sendJson(res, 500, {
+        error: err instanceof Error ? err.message : '服务器内部错误',
+      });
+    }
+  });
+
+  return { server, db };
+}
+
+// 直接作为入口启动
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  const { server, db } = await createAppServer();
+  const stats = db.getDbStats();
+  server.listen(PORT, HOST, () => {
+    console.log(`\n=============================================================`);
+    console.log(`  船用柴油机维修工单管理系统 · SQLite 数据库后端服务已启动`);
+    console.log(`  Web 访问地址: http://${HOST}:${PORT}`);
+    console.log(`  API 健康检查: http://${HOST}:${PORT}/api/health`);
+    console.log(`  SQLite 文件 : ${stats.dbPath} (${stats.dbSizeKB} KB)`);
+    console.log(`  数据表统计  : 整机 ${stats.tables.engines} | 系统 ${stats.tables.systems} | 部件 ${stats.tables.components} | 备件 ${stats.tables.spare_parts} | 故障 ${stats.tables.faults} | 人员 ${stats.tables.personnel} | 工单 ${stats.tables.work_orders}`);
+    console.log(`=============================================================\n`);
+  });
+}

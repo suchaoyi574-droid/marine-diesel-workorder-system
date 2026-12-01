@@ -602,21 +602,22 @@ export function importPersonnelFromCsv(
     const roleLabel =
       role === 'admin' ? '系统管理员' : role === 'supervisor' ? '维修主管' : '维修人员';
     const skillLevel: SkillLevel = VALID_LEVELS.includes(
-      row['派工资质等级'] as SkillLevel
+      (row['派工资质等级'] || row['技能等级']) as SkillLevel
     )
-      ? (row['派工资质等级'] as SkillLevel)
+      ? ((row['派工资质等级'] || row['技能等级']) as SkillLevel)
       : '初级';
 
     imported.push({
-      id: row['人员ID'] || `USR-IMP-${Date.now()}-${index}`,
+      id: row['人员ID'] || row['工号'] || `USR-IMP-${Date.now()}-${index}`,
       employeeNo: row['工号'] || `MD-IMP-${String(index + 1).padStart(3, '0')}`,
       name,
       role,
       roleLabel,
+      jobTitle: row['岗位'] || row['角色'] || roleLabel,
       skillLevel,
       department: row['所属班组'] || '轮机维修车间',
       phone: row['联系电话'] || '138-0000-0000',
-      specialty: row['专业特长'] || '船用柴油机通用维保',
+      specialty: row['专业特长'] || row['专项认证'] || '船用柴油机通用维保',
       active: row['在岗状态'] !== '停用',
     });
   });

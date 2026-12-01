@@ -4,6 +4,7 @@ import {
   ArchiveRestore,
   BookMarked,
   Check,
+  Database,
   Download,
   Edit3,
   HardDrive,
@@ -12,12 +13,14 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Table2,
   Trash2,
   Upload,
   UserCog,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { fetchDbTablePreview } from '../utils/apiClient';
 import type {
   FaultDefinition,
   FaultLevel,
@@ -44,7 +47,19 @@ import {
   validateBackupJson,
 } from '../utils/csvHelper';
 
-type SettingsTab = 'rbac' | 'fault_dict' | 'backup' | 'danger';
+type SettingsTab = 'database' | 'rbac' | 'fault_dict' | 'backup' | 'danger';
+
+const DB_TABLE_LABELS: Record<string, string> = {
+  engines: 'engines（整机台账）',
+  systems: 'systems（一级系统）',
+  components: 'components（二级部件）',
+  spare_parts: 'spare_parts（备件库存）',
+  faults: 'faults（标准故障库）',
+  personnel: 'personnel（人员角色）',
+  work_orders: 'work_orders（维修工单）',
+  work_order_logs: 'work_order_logs（流转审计日志）',
+  db_snapshots: 'db_snapshots（备份快照）',
+};
 
 const MENU_NAMES: Record<string, string> = {
   dashboard: '数据看板',
@@ -58,6 +73,8 @@ const MENU_NAMES: Record<string, string> = {
 export const SettingsPage: React.FC = () => {
   const {
     state,
+    dbStatus,
+    refreshFromDatabase,
     currentUser,
     switchUser,
     updatePersonnelSkill,
@@ -73,7 +90,26 @@ export const SettingsPage: React.FC = () => {
     pushToast,
   } = useApp();
 
-  const [tab, setTab] = useState<SettingsTab>('rbac');
+  const [tab, setTab] = useState<SettingsTab>('database');
+  const [selectedDbTable, setSelectedDbTable] = useState<string>('work_orders');
+  const [tablePreview, setTablePreview] = useState<{
+    table: string;
+    count: number;
+    rows: Record<string, unknown>[];
+  } | null>(null);
+  const [loadingTable, setLoadingTable] = useState(false);
+
+  const handleLoadTablePreview = async (tbl: string) => {
+    setSelectedDbTable(tbl);
+    if (dbStatus.mode !== 'sqlite') {
+      setTablePreview(null);
+      return;
+    }
+    setLoadingTable(true);
+    const res = await fetchDbTablePreview(tbl, 30);
+    setTablePreview(res);
+    setLoadingTable(false);
+  };
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [editingFault, setEditingFault] = useState<FaultDefinition | null>(
     null
@@ -150,6 +186,14 @@ export const SettingsPage: React.FC = () => {
       {/* 页签导航 */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 text-xs">
         {[
+          {
+            key: 'database' as const,
+            label:
+              dbStatus.mode === 'sqlite'
+                ? 'SQLite 数据库状态（已连接）'
+                : '存储引擎状态（离线模式）',
+            icon: Database,
+          },
           { key: 'rbac' as const, label: '用户切换与角色权限', icon: UserCog },
           {
             key: 'fault_dict' as const,
@@ -173,7 +217,12 @@ export const SettingsPage: React.FC = () => {
             <button
               key={item.key}
               type="button"
-              onClick={() => setTab(item.key)}
+              onClick={() => {
+                setTab(item.key);
+                if (item.key === 'database' && dbStatus.mode === 'sqlite' && !tablePreview) {
+                  void handleLoadTablePreview(selectedDbTable);
+                }
+              }}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold transition ${
                 active
                   ? 'bg-navy-800 text-white shadow-sm'
@@ -186,6 +235,196 @@ export const SettingsPage: React.FC = () => {
           );
         })}
       </div>
+
+      {/* ================= TAB 0: SQLite 关系型数据库状态与表检视 ================= */}
+      {tab === 'database' && (
+        <div className="space-y-4 text-xs">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                      dbStatus.mode === 'sqlite'
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : 'bg-sky-50 text-sky-800 border border-sky-200'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        dbStatus.mode === 'sqlite'
+                          ? 'bg-emerald-500 animate-pulse'
+                          : 'bg-sky-500'
+                      }`}
+                    />
+                    {dbStatus.database}
+                  </span>
+                  {dbStatus.mode === 'sqlite' && (
+                    <span className="font-mono text-slate-500">
+                      文件大小：{dbStatus.dbSizeKB ?? 0} KB
+                    </span>
+                  )}
+                </div>
+                <p className="text-slate-600 mt-2 leading-relaxed">
+                  {dbStatus.mode === 'sqlite' ? (
+                    <>
+                      当前已连接本地真实 SQLite 关系型数据库文件{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-navy-800">
+                        {dbStatus.dbPath}
+                      </code>
+                      ，所有工单新增、派工、状态机流转、验收、字典维护与快照备份均通过 ACID 事务实时写入磁盘 `.db` 文件。
+                    </>
+                  ) : (
+                    <>
+                      当前处于离线/静态页面访问模式，业务数据自动持久化于浏览器{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono">
+                        localStorage
+                      </code>
+                      （占用 {storageInfo.totalKB} KB）。若需启用真实 SQLite 关系型数据库，请在项目目录运行{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono">
+                        npm start
+                      </code>{' '}
+                      后访问{' '}
+                      <code className="px-1.5 py-0.5 rounded bg-slate-100 font-mono">
+                        http://127.0.0.1:3001
+                      </code>
+                      。
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void refreshFromDatabase()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  刷新同步状态
+                </button>
+                {dbStatus.mode === 'sqlite' && (
+                  <a
+                    href="/api/db/download"
+                    download="marine_diesel.db"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-navy-800 text-white hover:bg-navy-700 font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    下载 marine_diesel.db
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* 9 张关系表行数实时统计 */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              {[
+                ['engines', state.engines.length],
+                ['systems', state.systems.length],
+                ['components', state.components.length],
+                ['spare_parts', state.spareCatalog.length],
+                ['faults', state.faults.length],
+                ['personnel', state.personnel.length],
+                ['work_orders', state.workOrders.length],
+                [
+                  'work_order_logs',
+                  dbStatus.tables?.work_order_logs ??
+                    state.workOrders.reduce((s, w) => s + w.logs.length, 0),
+                ],
+                ['db_snapshots', dbStatus.tables?.db_snapshots ?? snapshots.length],
+              ].map(([tblName, fallbackCount]) => {
+                const name = String(tblName);
+                const count = dbStatus.tables?.[name] ?? Number(fallbackCount);
+                const active = selectedDbTable === name && dbStatus.mode === 'sqlite';
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => void handleLoadTablePreview(name)}
+                    className={`rounded-lg border p-3 text-left transition ${
+                      active
+                        ? 'border-navy-600 bg-sky-50/70 ring-1 ring-navy-600/20'
+                        : 'border-slate-200 bg-slate-50/60 hover:bg-slate-100/80'
+                    }`}
+                  >
+                    <div className="font-mono text-[11px] text-slate-500 truncate">
+                      {name}
+                    </div>
+                    <div className="text-lg font-bold font-mono text-navy-900 mt-0.5">
+                      {count}{' '}
+                      <span className="text-[11px] font-normal text-slate-400">
+                        行
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                      {DB_TABLE_LABELS[name]?.split('（')[1]?.replace('）', '') || name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 实时 SQLite 表内容浏览器 */}
+          {dbStatus.mode === 'sqlite' && (
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Table2 className="w-4 h-4 text-sky-600" />
+                  SQLite 实时表记录浏览：{DB_TABLE_LABELS[selectedDbTable] || selectedDbTable}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleLoadTablePreview(selectedDbTable)}
+                  className="px-2.5 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
+                >
+                  {loadingTable ? '查询中...' : '执行 SELECT 查询'}
+                </button>
+              </div>
+              {tablePreview && tablePreview.rows.length > 0 ? (
+                <div className="overflow-x-auto max-h-80">
+                  <table className="w-full text-[11px] text-left">
+                    <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
+                      <tr>
+                        {Object.keys(tablePreview.rows[0])
+                          .slice(0, 9)
+                          .map((col) => (
+                            <th
+                              key={col}
+                              className="py-2 px-3 font-mono whitespace-nowrap"
+                            >
+                              {col}
+                            </th>
+                          ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {tablePreview.rows.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50">
+                          {Object.keys(tablePreview.rows[0])
+                            .slice(0, 9)
+                            .map((col) => (
+                              <td
+                                key={col}
+                                className="py-1.5 px-3 max-w-[180px] truncate text-slate-700"
+                              >
+                                {String(row[col] ?? '')}
+                              </td>
+                            ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="py-8 text-center text-slate-400">
+                  点击上方任意数据表卡片，或点击右上角「执行 SELECT 查询」查看 SQLite 实时存储记录
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ================= TAB 1: 用户切换与角色权限矩阵 ================= */}
       {tab === 'rbac' && (
@@ -585,7 +824,7 @@ export const SettingsPage: React.FC = () => {
               恢复出厂全量演示种子数据
             </div>
             <p className="text-slate-600 leading-relaxed">
-              一键重新载入初始三型柴油机（16PA6V-280STC / 6L32/40 / CHD622V20CR）、45个二级部件、36条故障库、9名人员与14条覆盖全状态机的标准演示工单，便于重复演示与回归验收。
+              一键重新载入标准三型主机（MAN B&amp;W 6G60ME-C9.2 / Wärtsilä 6L46F / MTU 20V 4000 M93L）、18个一级系统、36个二级部件、15项备件库存、108条标准故障库、15名运维人员与20条全流程演示工单，便于重复演示与回归验收。
             </p>
             <button
               type="button"
@@ -724,7 +963,7 @@ export const SettingsPage: React.FC = () => {
                 <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                   {confirmAction === 'clear_orders'
                     ? '该操作将清空全部工单记录并将看板 KPI 归零（建议操作前先创建本地快照）。基础设备台账与故障字典不受影响。'
-                    : '该操作将使用初始三型机台账、45个部件、36条故障库与14条全流程演示工单覆盖当前本地数据。'}
+                    : '该操作将使用标准三型主机（MAN / Wärtsilä / MTU）、36个二级部件、15项备件库存、108条故障库、15名人员与20条全流程演示工单覆盖当前数据。'}
                 </p>
               </div>
             </div>

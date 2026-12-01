@@ -4,10 +4,12 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type {
   AppDataState,
+  DbStatusInfo,
   EngineModel,
   EquipmentComponent,
   FaultDefinition,
@@ -38,6 +40,12 @@ import {
   saveLocalSnapshots,
   savePersistedState,
 } from '../utils/storage';
+import {
+  deleteSnapshotFromBackend,
+  fetchBackendBootstrap,
+  saveSnapshotToBackend,
+  syncStateToBackend,
+} from '../utils/apiClient';
 import { formatSparePartsText } from '../utils/csvHelper';
 
 export interface CreateWorkOrderInput {
@@ -67,6 +75,8 @@ export interface ActionResult<T = undefined> {
 
 interface AppContextValue {
   state: AppDataState;
+  dbStatus: DbStatusInfo;
+  refreshFromDatabase: () => Promise<void>;
   currentUser: Personnel;
   activeMenu: MenuKey;
   setActiveMenu: (menu: MenuKey) => void;
@@ -167,6 +177,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [snapshots, setSnapshots] = useState<LocalSnapshotRecord[]>(() =>
     loadLocalSnapshots()
   );
+  const [dbStatus, setDbStatus] = useState<DbStatusInfo>({
+    mode: 'local',
+    database: '浏览器本地存储 (localStorage 离线模式)',
+  });
+  const sqliteConnectedRef = useRef(false);
+  const skipNextSyncRef = useRef(false);
+
   const [activeMenu, setActiveMenuRaw] = useState<MenuKey>('dashboard');
   const [workOrderStatusPreset, setWorkOrderStatusPreset] = useState<
     WorkOrderStatus | 'ALL'
@@ -181,15 +198,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       state.personnel[0]
     );
   }, [state.personnel, state.currentUserId]);
-
-  // 每次状态变更自动持久化到 localStorage
-  useEffect(() => {
-    savePersistedState(state);
-  }, [state]);
-
-  useEffect(() => {
-    saveLocalSnapshots(snapshots);
-  }, [snapshots]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -206,7 +214,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
-  // 菜单切换自带权限检查：防止越权进入受限页面
+  // 启动时自动探测 SQLite 后端数据库：连通则切换为真实 SQLite 持久化模式，否则自动保持离线本地模式
+  const refreshFromDatabase = useCallback(async () => {
+    const boot = await fetchBackendBootstrap();
+    if (boot.connected && boot.state) {
+      sqliteConnectedRef.current = true;
+      skipNextSyncRef.current = true;
+      setState(boot.state);
+      if (boot.snapshots) setSnapshots(boot.snapshots);
+      if (boot.dbStats) setDbStatus(boot.dbStats);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshFromDatabase();
+  }, [refreshFromDatabase]);
+
+  // 每次状态变更：双写本地 localStorage + 若已连接 SQLite 后端则实时事务写入 marine_diesel.db
+  useEffect(() => {
+    savePersistedState(state);
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
+    if (sqliteConnectedRef.current) {
+      void syncStateToBackend(state).then((stats) => {
+        if (stats) setDbStatus(stats);
+      });
+    }
+  }, [state]);
+
+  useEffect(() => {
+    saveLocalSnapshots(snapshots);
+  }, [snapshots]);
+
   const setActiveMenu = useCallback(
     (menu: MenuKey) => {
       if (!canAccessMenu(currentUser, menu)) {
@@ -231,13 +272,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         currentUserId: target.id,
         lastModifiedAt: formatTimestamp(),
       }));
-      // 如果当前所在页面新角色无权访问，自动回退至数据看板
       setActiveMenuRaw((curr) =>
         canAccessMenu(target, curr) ? curr : 'dashboard'
       );
       pushToast(
         'info',
-        `已切换登录用户：${target.name}`,
+        `已切换登录用户：${target.name}（${target.jobTitle}）`,
         `当前角色【${target.roleLabel}】｜资质等级【${target.skillLevel}】｜菜单与操作权限已实时刷新`
       );
     },
@@ -266,14 +306,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       const created: EngineModel = {
         ...engine,
-        id: `ENG-${String(state.engines.length + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`,
+        id: `EQ-NEW-${String(state.engines.length + 1).padStart(3, '0')}`,
       };
       setState((prev) => ({
         ...prev,
         engines: [...prev.engines, created],
         lastModifiedAt: formatTimestamp(),
       }));
-      pushToast('success', '整机台账新增成功', `${created.name} 已写入本地台账`);
+      pushToast('success', '整机台账新增成功', `${created.name} 已写入数据库`);
       return { ok: true, message: '新增成功', data: created };
     },
     [currentUser, state.engines.length, pushToast]
@@ -306,7 +346,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       const created: EquipmentComponent = {
         ...comp,
-        id: `CMP-${Date.now()}`,
+        id: `CP-NEW-${Date.now().toString().slice(-4)}`,
       };
       setState((prev) => ({
         ...prev,
@@ -347,7 +387,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       const created: FaultDefinition = {
         ...fault,
-        id: `FLT-${Date.now().toString().slice(-5)}`,
+        id: `FT-CUS-${Date.now().toString().slice(-4)}`,
       };
       setState((prev) => ({
         ...prev,
@@ -431,13 +471,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       const now = new Date();
-      const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-      const seq = String(state.workOrders.length + 1).padStart(3, '0');
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      const seq = String(state.workOrders.length + 27).padStart(3, '0');
       const timestamp = formatTimestamp(now);
+      const orderNo = `WO-${dateStr}-${seq}`;
 
       const newOrder: WorkOrder = {
         id: `WO-${Date.now()}`,
-        orderNo: `WO-${dateStr}-${seq}`,
+        orderNo,
         engineId: input.engineId,
         systemId: input.systemId,
         componentId: input.componentId,
@@ -702,7 +743,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [currentUser, state.workOrders, pushToast]
   );
 
-  // 演示/验证非法跳步拦截的直连状态机测试接口
   const attemptDirectTransition = useCallback(
     (orderId: string, targetStatus: WorkOrderStatus): ActionResult => {
       const order = state.workOrders.find((w) => w.id === orderId);
@@ -824,11 +864,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           (p) => p.id === prev.currentUserId
         );
         return {
-          schemaVersion: payload.schemaVersion || '1.0.0',
-          currentUserId: validUser?.id || payload.personnel[0]?.id || prev.currentUserId,
+          schemaVersion: payload.schemaVersion || '2.0.0',
+          currentUserId:
+            validUser?.id || payload.personnel[0]?.id || prev.currentUserId,
           engines: payload.engines,
           systems: payload.systems,
           components: payload.components,
+          spareCatalog: payload.spareCatalog || prev.spareCatalog,
           faults: payload.faults,
           personnel: payload.personnel,
           workOrders: payload.workOrders,
@@ -845,7 +887,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [currentUser, pushToast]
   );
 
-  // ============ F9 系统设置：本地快照、清空与重置 ============
+  // ============ F9 系统设置：本地/SQLite快照、清空与重置 ============
   const createLocalSnapshot = useCallback(
     (label: string): ActionResult<LocalSnapshotRecord> => {
       if (!hasPermission(currentUser, 'backup_restore')) {
@@ -870,7 +912,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         payload,
       };
       setSnapshots((prev) => [record, ...prev].slice(0, 10));
-      pushToast('success', '本地快照创建成功', `${record.label}（工单 ${record.summary.workOrders} 条）`);
+      if (sqliteConnectedRef.current) {
+        void saveSnapshotToBackend(record).then((stats) => {
+          if (stats) setDbStatus(stats);
+        });
+      }
+      pushToast(
+        'success',
+        '系统快照创建成功',
+        `${record.label}（工单 ${record.summary.workOrders} 条，已同步持久化）`
+      );
       return { ok: true, message: '快照创建成功', data: record };
     },
     [currentUser, state, pushToast]
@@ -898,7 +949,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         return { ok: false, message: msg };
       }
       setSnapshots((prev) => prev.filter((s) => s.id !== snapshotId));
-      pushToast('info', '已删除历史本地快照');
+      if (sqliteConnectedRef.current) {
+        void deleteSnapshotFromBackend(snapshotId).then((stats) => {
+          if (stats) setDbStatus(stats);
+        });
+      }
+      pushToast('info', '已删除历史备份快照');
       return { ok: true, message: '已删除' };
     },
     [currentUser, pushToast]
@@ -937,7 +993,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     pushToast(
       'success',
       '已恢复出厂全量演示数据',
-      '三型柴油机台账、45个三级部件、36条故障库、9名人员与14条全流程演示工单已重新载入'
+      '三型主机（MAN/Wärtsilä/MTU）、36部件、108故障库、15名人员与20条演示工单已重新载入'
     );
     return { ok: true, message: '已恢复出厂演示数据' };
   }, [currentUser, pushToast]);
@@ -956,7 +1012,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         ),
         lastModifiedAt: formatTimestamp(),
       }));
-      pushToast('success', '人员派工资质已更新', `资质等级已调整为【${skillLevel}】`);
+      pushToast(
+        'success',
+        '人员派工资质已更新',
+        `资质等级已调整为【${skillLevel}】`
+      );
       return { ok: true, message: '更新成功' };
     },
     [currentUser, pushToast]
@@ -964,6 +1024,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const value: AppContextValue = {
     state,
+    dbStatus,
+    refreshFromDatabase,
     currentUser,
     activeMenu,
     setActiveMenu,

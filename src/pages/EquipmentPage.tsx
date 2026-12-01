@@ -71,6 +71,7 @@ export const EquipmentPage: React.FC = () => {
     name: '',
     partNumber: '',
     materialOrSpec: '',
+    unitQuantity: 1,
     serviceLifeHours: 10000,
     currentHours: 0,
     criticality: '重要' as EquipmentComponent['criticality'],
@@ -853,11 +854,17 @@ export const EquipmentPage: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
                     <div className="text-slate-400">图号 / 件号</div>
                     <div className="font-mono font-semibold text-slate-800 mt-1">
                       {selectedComponent.partNumber}
+                    </div>
+                  </div>
+                  <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
+                    <div className="text-slate-400">单机配装数量</div>
+                    <div className="font-mono font-semibold text-slate-800 mt-1">
+                      {selectedComponent.unitQuantity ?? 1} 件/台
                     </div>
                   </div>
                   <div className="bg-slate-50 rounded-lg p-3 border border-slate-100">
@@ -872,7 +879,7 @@ export const EquipmentPage: React.FC = () => {
                       {selectedComponent.recommendedSpareCode}
                     </div>
                   </div>
-                  <div className="col-span-2 sm:col-span-3 bg-slate-50 rounded-lg p-3 border border-slate-100">
+                  <div className="col-span-2 sm:col-span-4 bg-slate-50 rounded-lg p-3 border border-slate-100">
                     <div className="text-slate-400">规格参数与材质说明</div>
                     <div className="font-medium text-slate-800 mt-1">
                       {selectedComponent.materialOrSpec}

@@ -529,6 +529,57 @@ export const FaultsPage: React.FC = () => {
         </div>
       </div>
 
+      {/* 中部：船用核心备件库存台账（来自 spare.csv，15项实时库存参考） */}
+      {state.spareCatalog.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+              <Package className="w-4 h-4 text-sky-600" />
+              船用核心备件库存台账（{state.spareCatalog.length} 项标准备件）
+            </h3>
+            <span className="text-[11px] text-slate-500">
+              联动映射至 108 条标准故障备件提示，库存 ≤ 3 项标橙预警
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 text-xs">
+            {state.spareCatalog.map((sp) => {
+              const isLow = sp.stockQuantity <= 3;
+              return (
+                <div
+                  key={sp.partCode}
+                  className={`rounded-lg border p-2.5 ${
+                    isLow
+                      ? 'border-amber-200 bg-amber-50/40'
+                      : 'border-slate-200 bg-slate-50/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-mono text-[11px] text-slate-500">
+                      {sp.partCode}
+                    </span>
+                    <span
+                      className={`font-mono font-bold px-1.5 py-0.5 rounded text-[11px] ${
+                        isLow
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      库存 {sp.stockQuantity} {sp.unit}
+                    </span>
+                  </div>
+                  <div className="font-semibold text-slate-800 mt-1">
+                    {sp.partName}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                    {sp.applicableEngine} · {sp.spec}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 下半部：标准故障知识库台账 */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">

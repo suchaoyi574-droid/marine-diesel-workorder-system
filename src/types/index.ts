@@ -4,6 +4,7 @@ export type UserRole = 'admin' | 'supervisor' | 'technician';
 export type WorkOrderStatus = '待派单' | '已派单' | '维修中' | '试车中' | '已验收';
 export type Priority = '一般' | '紧急' | '特急';
 export type EquipmentStatus = '运行中' | '维护中' | '停机检修';
+export type StorageMode = 'sqlite' | 'local';
 
 export type MenuKey =
   | 'dashboard'
@@ -69,6 +70,7 @@ export interface EquipmentComponent {
   name: string;
   partNumber: string;
   materialOrSpec: string;
+  unitQuantity: number;
   serviceLifeHours: number;
   currentHours: number;
   criticality: '关键' | '重要' | '一般';
@@ -84,6 +86,15 @@ export interface SparePartItem {
   quantity: number;
   unit: string;
   stockStatus: '充足' | '偏低' | '缺货';
+}
+
+export interface SparePartCatalogItem {
+  partCode: string;
+  partName: string;
+  applicableEngine: string;
+  spec: string;
+  stockQuantity: number;
+  unit: string;
 }
 
 export interface FaultDefinition {
@@ -107,6 +118,7 @@ export interface Personnel {
   name: string;
   role: UserRole;
   roleLabel: string;
+  jobTitle: string;
   skillLevel: SkillLevel;
   department: string;
   phone: string;
@@ -167,6 +179,7 @@ export interface WorkOrder {
   repairHours?: number;
   satisfactionScore?: number;
   acceptanceComment?: string;
+  reviewed?: boolean;
   rollbackCount: number;
   lastRollbackReason?: string;
   logs: StatusLogEntry[];
@@ -180,6 +193,7 @@ export interface SystemBackupPayload {
   engines: EngineModel[];
   systems: EquipmentSystem[];
   components: EquipmentComponent[];
+  spareCatalog?: SparePartCatalogItem[];
   faults: FaultDefinition[];
   personnel: Personnel[];
   workOrders: WorkOrder[];
@@ -207,10 +221,20 @@ export interface AppDataState {
   engines: EngineModel[];
   systems: EquipmentSystem[];
   components: EquipmentComponent[];
+  spareCatalog: SparePartCatalogItem[];
   faults: FaultDefinition[];
   personnel: Personnel[];
   workOrders: WorkOrder[];
   lastModifiedAt: string;
+}
+
+export interface DbStatusInfo {
+  mode: StorageMode;
+  database: string;
+  dbPath?: string;
+  dbSizeKB?: number;
+  tables?: Record<string, number>;
+  lastSyncedAt?: string;
 }
 
 export interface ToastMessage {

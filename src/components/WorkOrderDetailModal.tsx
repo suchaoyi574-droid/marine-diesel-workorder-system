@@ -198,6 +198,11 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
             <StatusBadge status={order.status} />
             <FaultLevelBadge level={order.faultLevel} />
             <PriorityBadge priority={order.priority} />
+            {order.reviewed && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
+                已复盘归档
+              </span>
+            )}
             {order.rollbackCount > 0 && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 text-rose-200 border border-rose-400/40">
                 <RotateCcw className="w-3 h-3" />
@@ -381,7 +386,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                         ).length;
                         return (
                           <option key={tech.id} value={tech.id}>
-                            {tech.name}【{tech.skillLevel}资质】·{' '}
+                            {tech.name}【{tech.skillLevel}·{tech.jobTitle}】·{' '}
                             {tech.department}（当前在办 {workload} 单）
                           </option>
                         );

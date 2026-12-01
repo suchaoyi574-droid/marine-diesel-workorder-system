@@ -140,7 +140,7 @@ export function computeTechnicianWorkload(
   workOrders: WorkOrder[]
 ) {
   return personnel
-    .filter((p) => p.role === 'technician')
+    .filter((p) => p.active)
     .map((tech) => {
       const assigned = workOrders.filter((w) => w.assigneeId === tech.id);
       const inProgress = assigned.filter((w) => w.status !== '已验收').length;
@@ -167,6 +167,7 @@ export function computeTechnicianWorkload(
       return {
         id: tech.id,
         name: tech.name,
+        jobTitle: tech.jobTitle || tech.roleLabel,
         skillLevel: tech.skillLevel,
         department: tech.department,
         inProgress,
@@ -174,5 +175,6 @@ export function computeTechnicianWorkload(
         avgHours,
         avgSat,
       };
-    });
+    })
+    .sort((a, b) => b.inProgress + b.completedCount - (a.inProgress + a.completedCount));
 }

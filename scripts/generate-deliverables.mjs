@@ -48,6 +48,7 @@ const {
   SEED_ENGINES,
   SEED_SYSTEMS,
   SEED_COMPONENTS,
+  SEED_SPARE_CATALOG,
   SEED_FAULTS,
   SEED_PERSONNEL,
   SEED_WORK_ORDERS,
@@ -122,15 +123,28 @@ const workOrdersCsv = exportWorkOrdersToCsv(
   SEED_FAULTS
 );
 
+const sparesCsv = buildCsvContent(
+  ['备件编码', '备件名称', '适用机型', '规格', '库存数量', '单位'],
+  (SEED_SPARE_CATALOG || []).map((s) => [
+    s.partCode,
+    s.partName,
+    s.applicableEngine,
+    s.spec,
+    s.stockQuantity,
+    s.unit,
+  ])
+);
+
 const snapshotJson = JSON.stringify(
   {
-    schemaVersion: '1.0.0',
+    schemaVersion: '2.0.0',
     systemName: '船用柴油机维修工单管理系统',
-    exportedAt: '2026-12-01 16:00',
-    label: '全量标准种子初始化快照',
+    exportedAt: '2026-12-01 20:30',
+    label: '全量标准种子初始化快照（融合桌面三型机标准种子库）',
     engines: SEED_ENGINES,
     systems: SEED_SYSTEMS,
     components: SEED_COMPONENTS,
+    spareCatalog: SEED_SPARE_CATALOG || [],
     faults: SEED_FAULTS,
     personnel: SEED_PERSONNEL,
     workOrders: SEED_WORK_ORDERS,
@@ -146,6 +160,7 @@ const seedFiles = [
   ['04_运维人员名单_含3类角色与派工资质.csv', personnelCsv],
   ['05_全流程演示工单数据.csv', workOrdersCsv],
   ['06_系统全量初始化快照.json', snapshotJson],
+  ['07_核心备件库存台账.csv', sparesCsv],
 ];
 
 for (const [name, content] of seedFiles) {
