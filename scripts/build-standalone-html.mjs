@@ -5,11 +5,11 @@ import * as esbuild from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST_ASSETS = path.join(ROOT, 'dist', 'assets');
-const OUT_FILE = path.join(ROOT, '船用柴油机维修工单系统_双击直接打开.html');
+const OUT_FILE = path.join(ROOT, 'index.html');
 
 // 1. 读取 Vite 构建生成的完整 Tailwind CSS
 if (!fs.existsSync(DIST_ASSETS)) {
-  throw new Error('未找到 dist/assets，请先执行 npm run build');
+  throw new Error('未找到 dist/assets，请先执行 vite build');
 }
 
 const cssFiles = fs
@@ -26,7 +26,7 @@ const cssContent = cssFiles
   .join('\n')
   .replace(/<\/style>/gi, '<\\/style>');
 
-// 2. 使用 esbuild 将整个 React + Recharts + 业务代码打包为单文件 IIFE（经典脚本，绕开 file:// CORS 模块限制）
+// 2. 使用 esbuild 将整个 React + Recharts + 业务代码打包为经典 IIFE 单文件脚本（完全兼容 file:// 双击无 CORS 限制）
 const result = await esbuild.build({
   entryPoints: [path.join(ROOT, 'src', 'main.tsx')],
   bundle: true,
@@ -49,13 +49,13 @@ const jsContent = result.outputFiles[0].text.replace(
   '<\\/script>'
 );
 
-// 3. 拼装真正双击即用的单文件离线 HTML（零外部依赖、零 CORS 限制）
+// 3. 输出至根目录 index.html：无论是 GitHub 下载 ZIP 直接双击，还是本地直接双击，均 100% 秒开
 const html = `<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>船用柴油机维修工单管理系统（MD-WOMS v1.0 离线双击版）</title>
+    <title>船用柴油机维修工单管理系统（MD-WOMS v1.0）</title>
     <style>${cssContent}</style>
   </head>
   <body class="bg-steel-50 text-slate-800 antialiased">
@@ -67,4 +67,4 @@ const html = `<!doctype html>
 
 fs.writeFileSync(OUT_FILE, html, 'utf8');
 const sizeKB = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
-console.log(`✓ 已生成单文件离线双击版：${path.basename(OUT_FILE)} (${sizeKB} KB)`);
+console.log(`✓ 已生成根目录双击即开版 index.html (${sizeKB} KB)`);

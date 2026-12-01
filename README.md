@@ -7,7 +7,7 @@
 - **方式一：在线直接体验（GitHub Pages）**
   👉 https://suchaoyi574-droid.github.io/marine-diesel-workorder-system/
 - **方式二：下载 ZIP 后离线双击直接打开**
-  解压仓库后，直接用 Edge / Chrome 双击打开根目录的 **`船用柴油机维修工单系统_双击直接打开.html`** 即可完整使用全部 9 项功能（注：根目录 `index.html` 仅供 Vite 开发编译使用，不能直接双击）。
+  从 GitHub 下载 ZIP 压缩包后，**直接双击根目录里的 `index.html`** 即可立即打开完整系统（所有样式与逻辑已内联打包，断网、无需 Node.js、甚至在压缩包里直接双击也能秒开；如需刷新保留本地修改数据，建议解压后双击打开）。
 
 ## 核心功能一览（F1–F9）
 
