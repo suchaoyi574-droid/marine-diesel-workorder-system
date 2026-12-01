@@ -103,9 +103,10 @@ function saveLocalPasswordMap(map: Record<string, string>) {
 
 export function loadStoredSession(): AuthSessionInfo | null {
   try {
+    // 优先读取当前标签页独立会话 (sessionStorage)，支持同浏览器多标签页登录不同角色实时联调
     const raw =
-      window.localStorage.getItem(AUTH_SESSION_KEY) ||
-      window.sessionStorage.getItem(AUTH_SESSION_KEY);
+      window.sessionStorage.getItem(AUTH_SESSION_KEY) ||
+      window.localStorage.getItem(AUTH_SESSION_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AuthSessionInfo;
     if (!parsed?.token || !parsed?.userId) return null;
@@ -121,12 +122,13 @@ export function loadStoredSession(): AuthSessionInfo | null {
 
 export function saveStoredSession(session: AuthSessionInfo) {
   try {
-    clearStoredSession();
     const serialized = JSON.stringify(session);
+    // 始终写入当前标签页 sessionStorage 隔离本页身份
+    window.sessionStorage.setItem(AUTH_SESSION_KEY, serialized);
     if (session.rememberMe) {
       window.localStorage.setItem(AUTH_SESSION_KEY, serialized);
     } else {
-      window.sessionStorage.setItem(AUTH_SESSION_KEY, serialized);
+      window.localStorage.removeItem(AUTH_SESSION_KEY);
     }
   } catch {
     // ignore
@@ -135,8 +137,8 @@ export function saveStoredSession(session: AuthSessionInfo) {
 
 export function clearStoredSession() {
   try {
-    window.localStorage.removeItem(AUTH_SESSION_KEY);
     window.sessionStorage.removeItem(AUTH_SESSION_KEY);
+    window.localStorage.removeItem(AUTH_SESSION_KEY);
   } catch {
     // ignore
   }

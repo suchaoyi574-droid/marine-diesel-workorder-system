@@ -2,12 +2,14 @@ import React, { useMemo } from 'react';
 import {
   Activity,
   ArrowUpRight,
+  BellRing,
   Clock,
   ClipboardCheck,
   ClipboardList,
   Hourglass,
   RotateCcw,
   Star,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import {
@@ -48,7 +50,16 @@ const STATUS_BAR_COLORS: Record<WorkOrderStatus, string> = {
 const LEVEL_COLORS = ['#0d9488', '#f97316', '#e11d48'];
 
 export const DashboardPage: React.FC = () => {
-  const { state, setActiveMenu, setWorkOrderStatusPreset } = useApp();
+  const {
+    state,
+    currentUser,
+    myPendingAssignedOrders,
+    newlyAssignedOrderIds,
+    openWorkOrderDirectly,
+    setActiveMenu,
+    setWorkOrderStatusPreset,
+    setWorkOrderScopePreset,
+  } = useApp();
 
   const kpis = useMemo(
     () => computeDashboardKPIs(state.workOrders),
@@ -118,6 +129,94 @@ export const DashboardPage: React.FC = () => {
           故障库 <strong className="text-navy-800">{state.faults.length}</strong> 条
         </div>
       </div>
+
+      {/* 专属置顶区：指派给当前登录人的待办工单（属于我） */}
+      {myPendingAssignedOrders.length > 0 && (
+        <div
+          data-testid="my-assigned-dashboard-card"
+          className="rounded-xl border-2 border-sky-300 bg-gradient-to-r from-sky-50 via-white to-indigo-50/40 shadow-sm overflow-hidden"
+        >
+          <div className="px-5 py-3.5 border-b border-sky-200/80 flex flex-wrap items-center justify-between gap-2 bg-sky-600 text-white">
+            <div className="flex items-center gap-2">
+              {newlyAssignedOrderIds.length > 0 ? (
+                <BellRing className="w-4 h-4 text-amber-300 animate-bounce" />
+              ) : (
+                <UserCheck className="w-4 h-4 text-sky-100" />
+              )}
+              <span className="text-sm font-bold">
+                指派给【{currentUser.name}】的专属工单（属于我 · 共 {myPendingAssignedOrders.length} 单待处理）
+              </span>
+              {newlyAssignedOrderIds.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-bold">
+                  刚刚新指派 {newlyAssignedOrderIds.length} 单
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setWorkOrderStatusPreset('ALL');
+                setWorkOrderScopePreset('MINE_ASSIGNED');
+                setActiveMenu('workorders');
+              }}
+              className="text-xs font-semibold text-sky-100 hover:text-white hover:underline"
+            >
+              进入「指派给我的」全部任务 →
+            </button>
+          </div>
+          <div className="p-3.5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {myPendingAssignedOrders.map((wo) => {
+              const isNew = newlyAssignedOrderIds.includes(wo.id);
+              const eng = state.engines.find((e) => e.id === wo.engineId);
+              const flt = state.faults.find((f) => f.id === wo.faultId);
+              return (
+                <div
+                  key={wo.id}
+                  onClick={() => openWorkOrderDirectly(wo.id)}
+                  className={`cursor-pointer rounded-xl border p-3.5 bg-white transition hover:shadow-md ${
+                    isNew
+                      ? 'border-amber-400 ring-2 ring-amber-400/30'
+                      : 'border-sky-200 hover:border-sky-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-2 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">
+                        属于我
+                      </span>
+                      {isNew && (
+                        <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold animate-pulse">
+                          NEW 新指派
+                        </span>
+                      )}
+                      <span className="font-mono text-xs font-bold text-navy-900">
+                        {wo.orderNo}
+                      </span>
+                    </div>
+                    <StatusBadge status={wo.status} />
+                  </div>
+                  <div className="text-xs font-semibold text-slate-800 mt-2 line-clamp-1">
+                    {eng?.name} · {flt?.faultName || wo.faultId}
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                    <div className="flex items-center gap-1.5">
+                      <FaultLevelBadge level={wo.faultLevel} />
+                      <PriorityBadge priority={wo.priority} />
+                    </div>
+                    <span className="text-sky-700 font-semibold">
+                      {wo.status === '已派单'
+                        ? '立即接单开工 →'
+                        : wo.status === '维修中'
+                          ? '填报提请试车 →'
+                          : '查看进度 →'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 4 项核心 KPI 实时统计卡片 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

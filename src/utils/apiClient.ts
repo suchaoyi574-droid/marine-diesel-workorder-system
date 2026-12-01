@@ -229,15 +229,20 @@ export async function apiAdminResetPassword(
 }
 
 export async function syncStateToBackend(
-  state: AppDataState
+  state: AppDataState,
+  clientId?: string
 ): Promise<DbStatusInfo | null> {
   if (!canUseBackendApi()) return null;
   try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (clientId) headers['X-Client-Id'] = clientId;
     const res = await fetchWithTimeout(
       '/api/state',
       {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(state),
       },
       4000
@@ -247,6 +252,32 @@ export async function syncStateToBackend(
     return data?.dbStats || null;
   } catch {
     return null;
+  }
+}
+
+export function subscribeBackendEvents(
+  onStateUpdated: (payload: { clientId?: string; lastModifiedAt?: string }) => void
+): () => void {
+  if (!canUseBackendApi() || typeof EventSource === 'undefined') {
+    return () => {};
+  }
+  try {
+    const es = new EventSource('/api/events');
+    const handler = (ev: MessageEvent) => {
+      try {
+        const data = JSON.parse(ev.data || '{}');
+        onStateUpdated(data);
+      } catch {
+        onStateUpdated({});
+      }
+    };
+    es.addEventListener('state_updated', handler as EventListener);
+    return () => {
+      es.removeEventListener('state_updated', handler as EventListener);
+      es.close();
+    };
+  } catch {
+    return () => {};
   }
 }
 

@@ -37,8 +37,16 @@ export const WorkOrdersPage: React.FC = () => {
   const {
     state,
     currentUser,
+    myAssignedOrders,
+    myPendingAssignedOrders,
+    newlyAssignedOrderIds,
+    acknowledgeAssignedOrder,
     workOrderStatusPreset,
     setWorkOrderStatusPreset,
+    workOrderScopePreset,
+    setWorkOrderScopePreset,
+    focusedWorkOrderId,
+    clearFocusedWorkOrderId,
     quickCreateDraft,
     clearQuickCreateDraft,
   } = useApp();
@@ -46,6 +54,7 @@ export const WorkOrdersPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'ALL' | WorkOrderStatus>(
     workOrderStatusPreset
   );
+  const [scopeFilter, setScopeFilter] = useState(workOrderScopePreset);
   const [engineFilter, setEngineFilter] = useState<string>('ALL');
   const [levelFilter, setLevelFilter] = useState<'ALL' | FaultLevel>('ALL');
   const [keyword, setKeyword] = useState<string>('');
@@ -53,10 +62,22 @@ export const WorkOrdersPage: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
 
-  // 同步来自数据看板点击跳转的状态预设
+  // 同步来自数据看板或顶栏点击跳转的状态与归属视角预设
   useEffect(() => {
     setStatusFilter(workOrderStatusPreset);
   }, [workOrderStatusPreset]);
+
+  useEffect(() => {
+    setScopeFilter(workOrderScopePreset);
+  }, [workOrderScopePreset]);
+
+  useEffect(() => {
+    if (focusedWorkOrderId) {
+      setDetailOrderId(focusedWorkOrderId);
+      acknowledgeAssignedOrder(focusedWorkOrderId);
+      clearFocusedWorkOrderId();
+    }
+  }, [focusedWorkOrderId, acknowledgeAssignedOrder, clearFocusedWorkOrderId]);
 
   // 同步来自设备/故障页的一键报修草稿
   useEffect(() => {
@@ -87,9 +108,23 @@ export const WorkOrdersPage: React.FC = () => {
     [state.faults]
   );
 
+  const myReportedCount = useMemo(
+    () =>
+      state.workOrders.filter((w) => w.reportedBy.includes(currentUser.name))
+        .length,
+    [state.workOrders, currentUser.name]
+  );
+
   const filteredOrders = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    return state.workOrders.filter((wo) => {
+    const list = state.workOrders.filter((wo) => {
+      if (scopeFilter === 'MINE_ASSIGNED' && wo.assigneeId !== currentUser.id)
+        return false;
+      if (
+        scopeFilter === 'MINE_REPORTED' &&
+        !wo.reportedBy.includes(currentUser.name)
+      )
+        return false;
       if (statusFilter !== 'ALL' && wo.status !== statusFilter) return false;
       if (engineFilter !== 'ALL' && wo.engineId !== engineFilter) return false;
       if (levelFilter !== 'ALL' && wo.faultLevel !== levelFilter) return false;
@@ -109,8 +144,19 @@ export const WorkOrdersPage: React.FC = () => {
         (wo.assigneeName || '').toLowerCase().includes(kw)
       );
     });
+
+    // 把刚刚新指派给本人的工单自动置顶，确保第一时间映入眼帘
+    return [...list].sort((a, b) => {
+      const aNew = newlyAssignedOrderIds.includes(a.id) ? 2 : a.assigneeId === currentUser.id && a.status !== '已验收' ? 1 : 0;
+      const bNew = newlyAssignedOrderIds.includes(b.id) ? 2 : b.assigneeId === currentUser.id && b.status !== '已验收' ? 1 : 0;
+      return bNew - aNew;
+    });
   }, [
     state.workOrders,
+    scopeFilter,
+    currentUser.id,
+    currentUser.name,
+    newlyAssignedOrderIds,
     statusFilter,
     engineFilter,
     levelFilter,
@@ -127,11 +173,18 @@ export const WorkOrdersPage: React.FC = () => {
   const canAccept = hasPermission(currentUser, 'accept_workorder');
 
   const handleResetFilters = () => {
+    setScopeFilter('ALL');
+    setWorkOrderScopePreset('ALL');
     setStatusFilter('ALL');
     setWorkOrderStatusPreset('ALL');
     setEngineFilter('ALL');
     setLevelFilter('ALL');
     setKeyword('');
+  };
+
+  const openDetail = (orderId: string) => {
+    acknowledgeAssignedOrder(orderId);
+    setDetailOrderId(orderId);
   };
 
   return (
@@ -155,6 +208,81 @@ export const WorkOrdersPage: React.FC = () => {
           <Plus className="w-4 h-4" />
           新增维修工单
         </button>
+      </div>
+
+      {/* 个人归属视角快捷切换条（一眼区分「指派给我的」属于本人任务） */}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <button
+          type="button"
+          data-testid="scope-all"
+          onClick={() => {
+            setScopeFilter('ALL');
+            setWorkOrderScopePreset('ALL');
+          }}
+          className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
+            scopeFilter === 'ALL'
+              ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          全部工单 ({state.workOrders.length})
+        </button>
+        <button
+          type="button"
+          data-testid="scope-mine-assigned"
+          onClick={() => {
+            setScopeFilter('MINE_ASSIGNED');
+            setWorkOrderScopePreset('MINE_ASSIGNED');
+          }}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border transition ${
+            scopeFilter === 'MINE_ASSIGNED'
+              ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+              : newlyAssignedOrderIds.length > 0
+                ? 'bg-amber-50 text-amber-900 border-amber-300 ring-2 ring-amber-400/30'
+                : 'bg-sky-50/70 text-sky-800 border-sky-200 hover:bg-sky-100'
+          }`}
+        >
+          <UserCheck className="w-3.5 h-3.5" />
+          指派给我的（属于我）
+          <span
+            className={`font-mono px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+              scopeFilter === 'MINE_ASSIGNED'
+                ? 'bg-white/20 text-white'
+                : 'bg-sky-600 text-white'
+            }`}
+          >
+            {myAssignedOrders.length}
+          </span>
+          {myPendingAssignedOrders.length > 0 && (
+            <span
+              className={`text-[10px] ${
+                scopeFilter === 'MINE_ASSIGNED' ? 'text-sky-100' : 'text-amber-700'
+              }`}
+            >
+              · 待办 {myPendingAssignedOrders.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          data-testid="scope-mine-reported"
+          onClick={() => {
+            setScopeFilter('MINE_REPORTED');
+            setWorkOrderScopePreset('MINE_REPORTED');
+          }}
+          className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
+            scopeFilter === 'MINE_REPORTED'
+              ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          我报修的 ({myReportedCount})
+        </button>
+        {myPendingAssignedOrders.length > 0 && scopeFilter === 'ALL' && (
+          <span className="text-[11px] text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5">
+            提示：列表中带有蓝色左边框与「属于我」标识的工单均已自动置顶，归属您本人承修
+          </span>
+        )}
       </div>
 
       {/* 状态快捷筛选与同源统计条（与数据看板严格一致） */}
@@ -252,7 +380,8 @@ export const WorkOrdersPage: React.FC = () => {
           />
         </div>
 
-        {(statusFilter !== 'ALL' ||
+        {(scopeFilter !== 'ALL' ||
+          statusFilter !== 'ALL' ||
           engineFilter !== 'ALL' ||
           levelFilter !== 'ALL' ||
           keyword.trim()) && (
@@ -303,20 +432,44 @@ export const WorkOrdersPage: React.FC = () => {
                   const sys = systemMap.get(wo.systemId);
                   const cmp = componentMap.get(wo.componentId);
                   const flt = faultMap.get(wo.faultId);
+                  const isMine = wo.assigneeId === currentUser.id;
+                  const isNewlyAssigned = newlyAssignedOrderIds.includes(wo.id);
 
                   return (
                     <tr
                       key={wo.id}
-                      className="hover:bg-sky-50/35 transition align-top"
+                      data-testid={isMine ? `my-order-row-${wo.orderNo}` : undefined}
+                      className={`transition align-top ${
+                        isNewlyAssigned
+                          ? 'bg-amber-50/75 border-l-4 border-l-amber-500 hover:bg-amber-50'
+                          : isMine
+                            ? 'bg-sky-50/55 border-l-4 border-l-sky-600 hover:bg-sky-50'
+                            : 'hover:bg-sky-50/35'
+                      }`}
                     >
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setDetailOrderId(wo.id)}
-                          className="font-mono font-bold text-navy-800 hover:text-sky-700 hover:underline block"
-                        >
-                          {wo.orderNo}
-                        </button>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => openDetail(wo.id)}
+                            className="font-mono font-bold text-navy-800 hover:text-sky-700 hover:underline"
+                          >
+                            {wo.orderNo}
+                          </button>
+                          {isMine && (
+                            <span
+                              data-testid={`badge-belongs-to-me-${wo.orderNo}`}
+                              className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold whitespace-nowrap"
+                            >
+                              属于我
+                            </span>
+                          )}
+                          {isNewlyAssigned && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap animate-pulse">
+                              刚刚派给您
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5 mt-1">
                           <PriorityBadge priority={wo.priority} />
                           {wo.rollbackCount > 0 && (
@@ -359,8 +512,13 @@ export const WorkOrdersPage: React.FC = () => {
                       <td className="py-3 px-3 whitespace-nowrap">
                         {wo.assigneeName ? (
                           <div className="space-y-1">
-                            <div className="font-medium text-slate-800">
-                              {wo.assigneeName}
+                            <div className="font-medium text-slate-800 flex items-center gap-1">
+                              <span>{wo.assigneeName}</span>
+                              {isMine && (
+                                <span className="text-[10px] text-sky-700 font-bold">
+                                  (本人)
+                                </span>
+                              )}
                             </div>
                             {wo.assigneeSkillLevel && (
                               <SkillLevelBadge level={wo.assigneeSkillLevel} />
@@ -397,7 +555,7 @@ export const WorkOrdersPage: React.FC = () => {
                                     )
                                   : '按故障等级派工'
                               }
-                              onClick={() => setDetailOrderId(wo.id)}
+                              onClick={() => openDetail(wo.id)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
                                 canDispatch
                                   ? 'bg-sky-600 text-white hover:bg-sky-700'
@@ -421,7 +579,7 @@ export const WorkOrdersPage: React.FC = () => {
                                     )
                                   : '接单开工'
                               }
-                              onClick={() => setDetailOrderId(wo.id)}
+                              onClick={() => openDetail(wo.id)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
                                 canStart
                                   ? 'bg-indigo-600 text-white hover:bg-indigo-700'
@@ -445,7 +603,7 @@ export const WorkOrdersPage: React.FC = () => {
                                     )
                                   : '完工提请试车'
                               }
-                              onClick={() => setDetailOrderId(wo.id)}
+                              onClick={() => openDetail(wo.id)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
                                 canSubmitTest
                                   ? 'bg-purple-600 text-white hover:bg-purple-700'
@@ -469,7 +627,7 @@ export const WorkOrdersPage: React.FC = () => {
                                     )
                                   : '试车验收或回退'
                               }
-                              onClick={() => setDetailOrderId(wo.id)}
+                              onClick={() => openDetail(wo.id)}
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
                                 canAccept
                                   ? 'bg-emerald-600 text-white hover:bg-emerald-700'
@@ -483,7 +641,7 @@ export const WorkOrdersPage: React.FC = () => {
 
                           <button
                             type="button"
-                            onClick={() => setDetailOrderId(wo.id)}
+                            onClick={() => openDetail(wo.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
                           >
                             <Eye className="w-3.5 h-3.5" />

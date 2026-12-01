@@ -25,7 +25,7 @@ function sendJson(res, statusCode, payload) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id',
     'Cache-Control': 'no-store',
   });
   res.end(body);
@@ -67,6 +67,23 @@ export async function createAppServer({ dbPath } = {}) {
   const db = new MarineDieselDB(dbPath);
   await db.ensureSeeded();
 
+  // 实时 SSE 订阅客户端池（任一端保存/派工后秒级通知所有在线页面）
+  const sseClients = new Set();
+  function broadcastDbUpdate(eventType, meta = {}) {
+    const payload = `event: ${eventType}\ndata: ${JSON.stringify({
+      type: eventType,
+      timestamp: Date.now(),
+      ...meta,
+    })}\n\n`;
+    for (const clientRes of sseClients) {
+      try {
+        clientRes.write(payload);
+      } catch {
+        sseClients.delete(clientRes);
+      }
+    }
+  }
+
   const server = http.createServer(async (req, res) => {
     try {
       const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -76,7 +93,7 @@ export async function createAppServer({ dbPath } = {}) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id',
         });
         res.end();
         return;
@@ -178,6 +195,31 @@ export async function createAppServer({ dbPath } = {}) {
         });
       }
 
+      // ================= 实时推送 SSE 通道 =================
+      if (pathname === '/api/events' && req.method === 'GET') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+        });
+        res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
+        sseClients.add(res);
+        const keepAlive = setInterval(() => {
+          try {
+            res.write(': ping\n\n');
+          } catch {
+            clearInterval(keepAlive);
+            sseClients.delete(res);
+          }
+        }, 25000);
+        req.on('close', () => {
+          clearInterval(keepAlive);
+          sseClients.delete(res);
+        });
+        return;
+      }
+
       // ================= REST API =================
       if (pathname === '/api/health' && req.method === 'GET') {
         return sendJson(res, 200, { status: 'ok', ...db.getDbStats() });
@@ -199,6 +241,10 @@ export async function createAppServer({ dbPath } = {}) {
           return sendJson(res, 400, { error: '缺少完整的业务状态数据' });
         }
         const saved = db.saveFullState(body);
+        broadcastDbUpdate('state_updated', {
+          lastModifiedAt: saved.lastModifiedAt,
+          clientId: req.headers['x-client-id'] || '',
+        });
         return sendJson(res, 200, {
           ok: true,
           lastModifiedAt: saved.lastModifiedAt,

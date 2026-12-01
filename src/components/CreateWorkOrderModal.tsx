@@ -52,7 +52,9 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
       setSparePartsHint('');
       setFaultDescription('');
     }
-  }, [open, initialDraft, currentUser, state.faults]);
+    // 仅在弹窗打开或草稿变更时初始化表单，避免实时同步冲掉用户输入
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialDraft]);
 
   const systems = useMemo(
     () => state.systems.filter((s) => s.engineId === engineId),

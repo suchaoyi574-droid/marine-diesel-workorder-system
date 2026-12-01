@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   Anchor,
+  Bell,
   BookOpenCheck,
   ClipboardList,
   Database,
@@ -12,6 +13,7 @@ import {
   Menu,
   Plus,
   Settings,
+  UserCheck,
   UserCircle2,
   X,
 } from 'lucide-react';
@@ -83,6 +85,11 @@ const AppShell: React.FC = () => {
     isAuthenticated,
     logout,
     currentUser,
+    myPendingAssignedOrders,
+    newlyAssignedOrderIds,
+    openWorkOrderDirectly,
+    setWorkOrderScopePreset,
+    setWorkOrderStatusPreset,
     activeMenu,
     setActiveMenu,
     openQuickCreateWorkOrder,
@@ -92,6 +99,7 @@ const AppShell: React.FC = () => {
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showChangePwd, setShowChangePwd] = useState(false);
+  const [showMyInbox, setShowMyInbox] = useState(false);
 
   const visibleNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => canAccessMenu(currentUser, item.key)),
@@ -301,6 +309,118 @@ const AppShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
+            {/* 我的派单实时提醒铃铛（指派给当前用户的未闭环工单） */}
+            <div className="relative">
+              <button
+                type="button"
+                data-testid="btn-my-assigned-bell"
+                onClick={() => setShowMyInbox((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  newlyAssignedOrderIds.length > 0
+                    ? 'bg-amber-50 border-amber-300 text-amber-800 ring-2 ring-amber-400/40 animate-pulse'
+                    : myPendingAssignedOrders.length > 0
+                      ? 'bg-sky-50 border-sky-200 text-sky-800 hover:bg-sky-100'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+                title="查看指派给我的工单"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">指派给我</span>
+                <span
+                  data-testid="my-assigned-count"
+                  className={`font-mono px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    newlyAssignedOrderIds.length > 0
+                      ? 'bg-rose-600 text-white'
+                      : myPendingAssignedOrders.length > 0
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {myPendingAssignedOrders.length}
+                </span>
+              </button>
+
+              {showMyInbox && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                  <div className="px-4 py-3 bg-navy-900 text-white flex items-center justify-between">
+                    <div className="text-xs font-bold flex items-center gap-1.5">
+                      <UserCheck className="w-4 h-4 text-sky-300" />
+                      指派给【{currentUser.name}】的待办工单 ({myPendingAssignedOrders.length})
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowMyInbox(false)}
+                      className="text-slate-300 hover:text-white"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                    {myPendingAssignedOrders.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-slate-400">
+                        当前暂无指派给您的未闭环工单
+                      </div>
+                    ) : (
+                      myPendingAssignedOrders.map((wo) => {
+                        const isNew = newlyAssignedOrderIds.includes(wo.id);
+                        const eng = state.engines.find((e) => e.id === wo.engineId);
+                        const flt = state.faults.find((f) => f.id === wo.faultId);
+                        return (
+                          <button
+                            key={wo.id}
+                            type="button"
+                            onClick={() => {
+                              setShowMyInbox(false);
+                              openWorkOrderDirectly(wo.id);
+                            }}
+                            className={`w-full text-left px-4 py-3 hover:bg-sky-50/70 transition ${
+                              isNew ? 'bg-amber-50/70' : ''
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-xs font-bold text-navy-900">
+                                {wo.orderNo}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                {isNew && (
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">
+                                    NEW 新指派
+                                  </span>
+                                )}
+                                <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-semibold">
+                                  属于我 · {wo.status}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="text-xs text-slate-700 mt-1 truncate font-medium">
+                              {eng?.name} · {flt?.faultName || wo.faultId}
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              {wo.faultLevel}故障 · 要求完成：{wo.planCompleteTime}
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                  <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMyInbox(false);
+                        setWorkOrderStatusPreset('ALL');
+                        setWorkOrderScopePreset('MINE_ASSIGNED');
+                        setActiveMenu('workorders');
+                      }}
+                      className="text-xs font-semibold text-sky-700 hover:underline"
+                    >
+                      在工单管理中查看全部「属于我」的工单 →
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* 快捷报修按钮 */}
             <button
               type="button"

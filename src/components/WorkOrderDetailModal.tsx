@@ -86,7 +86,9 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     setSatisfactionScore(5);
     setRollbackReason('');
     setGuardBanner(null);
-  }, [order?.id, order?.status, state.faults]);
+    // 仅在切换工单或工单状态流转时重置表单，避免后台实时同步清空正在输入的内容
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.id, order?.status]);
 
   if (!orderId || !order) return null;
 
@@ -195,6 +197,12 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
             <h3 id="wo-detail-title" className="text-sm font-bold font-mono">
               {order.orderNo}
             </h3>
+            {order.assigneeId === currentUser.id && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500 text-white">
+                <UserCheck className="w-3 h-3" />
+                属于我 · 已指派给您
+              </span>
+            )}
             <StatusBadge status={order.status} />
             <FaultLevelBadge level={order.faultLevel} />
             <PriorityBadge priority={order.priority} />

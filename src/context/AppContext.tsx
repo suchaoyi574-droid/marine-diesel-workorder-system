@@ -52,6 +52,7 @@ import {
   deleteSnapshotFromBackend,
   fetchBackendBootstrap,
   saveSnapshotToBackend,
+  subscribeBackendEvents,
   syncStateToBackend,
 } from '../utils/apiClient';
 import {
@@ -91,6 +92,8 @@ export interface ActionResult<T = undefined> {
   data?: T;
 }
 
+export type WorkOrderScopeFilter = 'ALL' | 'MINE_ASSIGNED' | 'MINE_REPORTED';
+
 interface AppContextValue {
   state: AppDataState;
   dbStatus: DbStatusInfo;
@@ -113,10 +116,19 @@ interface AppContextValue {
   adminResetUserPassword: (targetUserId: string) => Promise<ActionResult>;
   togglePersonnelActive: (targetUserId: string) => ActionResult;
   currentUser: Personnel;
+  myAssignedOrders: WorkOrder[];
+  myPendingAssignedOrders: WorkOrder[];
+  newlyAssignedOrderIds: string[];
+  acknowledgeAssignedOrder: (orderId: string) => void;
   activeMenu: MenuKey;
   setActiveMenu: (menu: MenuKey) => void;
   workOrderStatusPreset: WorkOrderStatus | 'ALL';
   setWorkOrderStatusPreset: (status: WorkOrderStatus | 'ALL') => void;
+  workOrderScopePreset: WorkOrderScopeFilter;
+  setWorkOrderScopePreset: (scope: WorkOrderScopeFilter) => void;
+  focusedWorkOrderId: string | null;
+  openWorkOrderDirectly: (orderId: string) => void;
+  clearFocusedWorkOrderId: () => void;
   quickCreateDraft: QuickCreateDraft | null;
   openQuickCreateWorkOrder: (draft?: QuickCreateDraft) => void;
   clearQuickCreateDraft: () => void;
@@ -231,11 +243,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [accountsMeta, setAccountsMeta] = useState<UserAccountMeta[]>([]);
   const sqliteConnectedRef = useRef(false);
   const skipNextSyncRef = useRef(false);
+  const tabClientIdRef = useRef(
+    `TAB-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
+  const authSessionRef = useRef<AuthSessionInfo | null>(authSession);
+  authSessionRef.current = authSession;
+  const stateRef = useRef<AppDataState>(state);
+  stateRef.current = state;
 
   const [activeMenu, setActiveMenuRaw] = useState<MenuKey>('dashboard');
   const [workOrderStatusPreset, setWorkOrderStatusPreset] = useState<
     WorkOrderStatus | 'ALL'
   >('ALL');
+  const [workOrderScopePreset, setWorkOrderScopePreset] =
+    useState<WorkOrderScopeFilter>('ALL');
+  const [focusedWorkOrderId, setFocusedWorkOrderId] = useState<string | null>(
+    null
+  );
+  const [newlyAssignedOrderIds, setNewlyAssignedOrderIds] = useState<string[]>(
+    []
+  );
   const [quickCreateDraft, setQuickCreateDraft] =
     useState<QuickCreateDraft | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -246,6 +273,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       state.personnel[0]
     );
   }, [state.personnel, state.currentUserId]);
+
+  const myAssignedOrders = useMemo(
+    () => state.workOrders.filter((w) => w.assigneeId === currentUser.id),
+    [state.workOrders, currentUser.id]
+  );
+
+  const myPendingAssignedOrders = useMemo(
+    () => myAssignedOrders.filter((w) => w.status !== '已验收'),
+    [myAssignedOrders]
+  );
+
+  const acknowledgeAssignedOrder = useCallback((orderId: string) => {
+    setNewlyAssignedOrderIds((prev) => prev.filter((id) => id !== orderId));
+  }, []);
+
+  const openWorkOrderDirectly = useCallback((orderId: string) => {
+    setNewlyAssignedOrderIds((prev) => prev.filter((id) => id !== orderId));
+    setFocusedWorkOrderId(orderId);
+    setActiveMenuRaw('workorders');
+  }, []);
+
+  const clearFocusedWorkOrderId = useCallback(() => {
+    setFocusedWorkOrderId(null);
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -397,6 +448,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }
     clearStoredSession();
     setAuthSession(null);
+    setNewlyAssignedOrderIds([]);
+    setWorkOrderScopePreset('ALL');
     setActiveMenuRaw('dashboard');
     pushToast('info', '已安全退出登录', '会话已销毁，请使用账号密码重新登录');
   }, [authSession, currentUser, pushToast]);
@@ -485,15 +538,130 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [currentUser, state.personnel, pushToast]
   );
 
-  // 每次状态变更：双写本地 localStorage + 若已连接 SQLite 后端则实时事务写入 marine_diesel.db
+  // 应用来自其他标签页或 SQLite SSE 的实时业务更新，保留当前页登录身份并检测新派给本人的工单
+  const applyRemoteBusinessState = useCallback(
+    (incoming: AppDataState) => {
+      const prev = stateRef.current;
+      const myUserId = authSessionRef.current?.userId;
+
+      const sameBusiness =
+        prev.lastModifiedAt === incoming.lastModifiedAt &&
+        prev.workOrders.length === incoming.workOrders.length &&
+        JSON.stringify(prev.workOrders) === JSON.stringify(incoming.workOrders) &&
+        JSON.stringify(prev.faults) === JSON.stringify(incoming.faults) &&
+        JSON.stringify(prev.personnel) === JSON.stringify(incoming.personnel) &&
+        JSON.stringify(prev.engines) === JSON.stringify(incoming.engines);
+      if (sameBusiness) {
+        return;
+      }
+
+      if (myUserId) {
+        const prevMap = new Map(prev.workOrders.map((w) => [w.id, w]));
+        const newlyMine = incoming.workOrders.filter((w) => {
+          if (w.assigneeId !== myUserId) return false;
+          const old = prevMap.get(w.id);
+          return !old || old.assigneeId !== myUserId;
+        });
+        if (newlyMine.length > 0) {
+          const ids = newlyMine.map((w) => w.id);
+          setNewlyAssignedOrderIds((oldIds) =>
+            Array.from(new Set([...ids, ...oldIds]))
+          );
+          newlyMine.forEach((wo) => {
+            pushToast(
+              'info',
+              `新派工通知：工单 ${wo.orderNo} 已指派给您！`,
+              `【${wo.faultLevel}故障】请立即查看「指派给我的」任务并接单开工`
+            );
+          });
+        }
+      }
+
+      skipNextSyncRef.current = true;
+      setState({
+        ...incoming,
+        currentUserId: myUserId || prev.currentUserId,
+      });
+    },
+    [pushToast]
+  );
+
+  // 实时订阅后端 SQLite SSE 推送 + 同浏览器 BroadcastChannel + localStorage storage 事件
   useEffect(() => {
-    savePersistedState(state);
+    const pullLatestFromSqlite = async () => {
+      const boot = await fetchBackendBootstrap();
+      if (boot.connected && boot.state) {
+        applyRemoteBusinessState(boot.state);
+        if (boot.snapshots) setSnapshots(boot.snapshots);
+        if (boot.loginLogs) setLoginLogs(boot.loginLogs);
+        if (boot.accountsMeta) setAccountsMeta(boot.accountsMeta);
+        if (boot.dbStats) setDbStatus(boot.dbStats);
+      }
+    };
+
+    const unsubSse = subscribeBackendEvents((payload) => {
+      if (payload?.clientId && payload.clientId === tabClientIdRef.current) {
+        return;
+      }
+      void pullLatestFromSqlite();
+    });
+
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel('md_woms_live_sync_v2');
+      bc.onmessage = (ev: MessageEvent) => {
+        const msg = ev.data;
+        if (!msg || msg.clientId === tabClientIdRef.current) return;
+        if (msg.type === 'state_sync' && msg.state) {
+          applyRemoteBusinessState(msg.state as AppDataState);
+        }
+      };
+    }
+
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === 'marine_diesel_woms_state_v2' && ev.newValue) {
+        try {
+          const parsed = JSON.parse(ev.newValue) as AppDataState;
+          if (parsed && Array.isArray(parsed.workOrders)) {
+            applyRemoteBusinessState(parsed);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+
+    return () => {
+      unsubSse();
+      if (bc) bc.close();
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [applyRemoteBusinessState]);
+
+  // 每次本地主动状态变更：写入 localStorage + 广播同浏览器其他标签页 + 实时写入 SQLite 推送给全部客户端
+  // 远程/跨页同步而来的状态严格跳过回写与二次广播，彻底杜绝跨标签页乒乓循环
+  useEffect(() => {
     if (skipNextSyncRef.current) {
       skipNextSyncRef.current = false;
       return;
     }
+    savePersistedState(state);
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const bc = new BroadcastChannel('md_woms_live_sync_v2');
+        bc.postMessage({
+          type: 'state_sync',
+          clientId: tabClientIdRef.current,
+          state,
+        });
+        bc.close();
+      } catch {
+        // ignore
+      }
+    }
     if (sqliteConnectedRef.current) {
-      void syncStateToBackend(state).then((stats) => {
+      void syncStateToBackend(state, tabClientIdRef.current).then((stats) => {
         if (stats) setDbStatus(stats);
       });
     }
@@ -1292,10 +1460,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     adminResetUserPassword,
     togglePersonnelActive,
     currentUser,
+    myAssignedOrders,
+    myPendingAssignedOrders,
+    newlyAssignedOrderIds,
+    acknowledgeAssignedOrder,
     activeMenu,
     setActiveMenu,
     workOrderStatusPreset,
     setWorkOrderStatusPreset,
+    workOrderScopePreset,
+    setWorkOrderScopePreset,
+    focusedWorkOrderId,
+    openWorkOrderDirectly,
+    clearFocusedWorkOrderId,
     quickCreateDraft,
     openQuickCreateWorkOrder,
     clearQuickCreateDraft,
