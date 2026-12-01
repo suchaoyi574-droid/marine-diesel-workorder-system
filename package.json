@@ -10,6 +10,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",
+    "build:standalone": "npm run build && node scripts/build-standalone-html.mjs",
     "generate:deliverables": "node scripts/generate-deliverables.mjs"
   },
   "dependencies": {

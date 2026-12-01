@@ -17,16 +17,20 @@ export const APP_STORAGE_KEY = 'marine_diesel_woms_state_v1';
 export const SNAPSHOTS_STORAGE_KEY = 'marine_diesel_woms_snapshots_v1';
 export const SCHEMA_VERSION = '1.0.0';
 
+function deepClone<T>(val: T): T {
+  return JSON.parse(JSON.stringify(val)) as T;
+}
+
 export function createSeedAppState(): AppDataState {
   return {
     schemaVersion: SCHEMA_VERSION,
     currentUserId: SEED_PERSONNEL[0].id,
-    engines: structuredClone(SEED_ENGINES),
-    systems: structuredClone(SEED_SYSTEMS),
-    components: structuredClone(SEED_COMPONENTS),
-    faults: structuredClone(SEED_FAULTS),
-    personnel: structuredClone(SEED_PERSONNEL),
-    workOrders: structuredClone(SEED_WORK_ORDERS),
+    engines: deepClone(SEED_ENGINES),
+    systems: deepClone(SEED_SYSTEMS),
+    components: deepClone(SEED_COMPONENTS),
+    faults: deepClone(SEED_FAULTS),
+    personnel: deepClone(SEED_PERSONNEL),
+    workOrders: deepClone(SEED_WORK_ORDERS),
     lastModifiedAt: formatTimestamp(),
   };
 }
@@ -65,7 +69,7 @@ export function loadPersistedState(): AppDataState {
       systems: parsed.systems,
       components: parsed.components,
       faults: parsed.faults,
-      personnel: parsed.personnel.length > 0 ? parsed.personnel : structuredClone(SEED_PERSONNEL),
+      personnel: parsed.personnel.length > 0 ? parsed.personnel : deepClone(SEED_PERSONNEL),
       workOrders: parsed.workOrders,
       lastModifiedAt: parsed.lastModifiedAt || formatTimestamp(),
     };
