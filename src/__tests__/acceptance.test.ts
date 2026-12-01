@@ -36,25 +36,74 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../utils/storage';
+import {
+  changeLocalPassword,
+  clearStoredSession,
+  loadStoredSession,
+  resetLocalPassword,
+  verifyLocalLogin,
+} from '../utils/auth';
 import type { WorkOrder, WorkOrderStatus } from '../types';
 
-describe('船用柴油机维修工单系统 F1-F9 全流程自动化验收测试（融合桌面标准种子库）', () => {
+function makeMemoryStorage() {
+  const store = new Map<string, string>();
+  return {
+    getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+    setItem: (key: string, val: string) => {
+      store.set(key, String(val));
+    },
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+    clear: () => {
+      store.clear();
+    },
+  };
+}
+
+describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动化验收测试', () => {
   beforeEach(() => {
-    const store = new Map<string, string>();
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
-      value: {
-        getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
-        setItem: (key: string, val: string) => {
-          store.set(key, String(val));
-        },
-        removeItem: (key: string) => {
-          store.delete(key);
-        },
-        clear: () => {
-          store.clear();
-        },
-      },
+      value: makeMemoryStorage(),
+    });
+    Object.defineProperty(window, 'sessionStorage', {
+      configurable: true,
+      value: makeMemoryStorage(),
+    });
+  });
+
+  // ================= 登录认证与会话安全 =================
+  describe('登录认证系统：密码校验、停用拦截、修改密码、重置密码与会话销毁', () => {
+    it('应验证正确账号密码登录成功、错误密码拦截、停用账号拦截，并支持改密与重置密码', () => {
+      const staff = JSON.parse(JSON.stringify(SEED_PERSONNEL));
+
+      expect(verifyLocalLogin(staff, 'admin', 'wrong999', true).ok).toBe(false);
+
+      const goodAdmin = verifyLocalLogin(staff, 'admin', 'admin123', true);
+      expect(goodAdmin.ok).toBe(true);
+      if (!goodAdmin.ok) return;
+      expect(goodAdmin.user.role).toBe('admin');
+      expect(loadStoredSession()?.userId).toBe('ST-01');
+
+      expect(changeLocalPassword(goodAdmin.user, 'badold', 'newpass88').ok).toBe(
+        false
+      );
+      expect(
+        changeLocalPassword(goodAdmin.user, 'admin123', 'newpass88').ok
+      ).toBe(true);
+      expect(verifyLocalLogin(staff, 'admin', 'admin123', true).ok).toBe(false);
+      expect(verifyLocalLogin(staff, 'admin', 'newpass88', true).ok).toBe(true);
+
+      expect(resetLocalPassword(goodAdmin.user).ok).toBe(true);
+      expect(verifyLocalLogin(staff, 'admin', 'admin123', true).ok).toBe(true);
+
+      const junior = staff.find((p: { id: string }) => p.id === 'ST-11');
+      junior.active = false;
+      expect(verifyLocalLogin(staff, 'ST-11', '123456', false).ok).toBe(false);
+
+      clearStoredSession();
+      expect(loadStoredSession()).toBeNull();
     });
   });
 
@@ -201,11 +250,12 @@ describe('船用柴油机维修工单系统 F1-F9 全流程自动化验收测试
       expect(step3.success).toBe(true);
       if (!step3.success) return;
 
-      const badRollback = applyStatusTransition(step3.order, '维修中', {
-        operator: supervisor,
-        rollbackReason: '',
-      });
-      expect(badRollback.success).toBe(false);
+      expect(
+        applyStatusTransition(step3.order, '维修中', {
+          operator: supervisor,
+          rollbackReason: '',
+        }).success
+      ).toBe(false);
 
       const step4 = applyStatusTransition(step3.order, '维修中', {
         operator: supervisor,
@@ -321,20 +371,20 @@ describe('船用柴油机维修工单系统 F1-F9 全流程自动化验收测试
         SEED_COMPONENTS
       );
       expect(faultCsv.startsWith(UTF8_BOM)).toBe(true);
-      const reimportedFaults = importFaultsFromCsv(
-        parseCsvText(faultCsv).records,
-        SEED_ENGINES,
-        SEED_SYSTEMS,
-        SEED_COMPONENTS
-      );
-      expect(reimportedFaults.imported).toHaveLength(108);
+      expect(
+        importFaultsFromCsv(
+          parseCsvText(faultCsv).records,
+          SEED_ENGINES,
+          SEED_SYSTEMS,
+          SEED_COMPONENTS
+        ).imported
+      ).toHaveLength(108);
 
       const personnelCsv = exportPersonnelToCsv(SEED_PERSONNEL);
       expect(personnelCsv.startsWith(UTF8_BOM)).toBe(true);
-      const reimportedPersonnel = importPersonnelFromCsv(
-        parseCsvText(personnelCsv).records
-      );
-      expect(reimportedPersonnel.imported).toHaveLength(15);
+      expect(
+        importPersonnelFromCsv(parseCsvText(personnelCsv).records).imported
+      ).toHaveLength(15);
 
       const equipCsv = exportEquipmentTreeToCsv(
         SEED_ENGINES,
@@ -378,10 +428,8 @@ describe('船用柴油机维修工单系统 F1-F9 全流程自动化验收测试
     it('菜单动态显隐应严格隔离管理员、维修主管与维修人员', () => {
       expect(canAccessMenu(admin, 'settings')).toBe(true);
       expect(canAccessMenu(admin, 'data_io')).toBe(true);
-
       expect(canAccessMenu(supervisor, 'settings')).toBe(false);
       expect(canAccessMenu(supervisor, 'data_io')).toBe(true);
-
       expect(canAccessMenu(tech, 'settings')).toBe(false);
       expect(canAccessMenu(tech, 'data_io')).toBe(false);
       expect(canAccessMenu(tech, 'workorders')).toBe(true);

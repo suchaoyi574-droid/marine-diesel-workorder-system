@@ -63,6 +63,62 @@ try {
   assert.equal(preview.count, 3);
   assert.equal(preview.rows[0].name, 'MAN B&W 6G60ME-C9.2');
 
+  // 验证真实 SQLite 登录/会话/改密/退出/重置 API
+  const badLogin = await fetch(`${base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'admin', password: 'wrong' }),
+  });
+  assert.equal(badLogin.status, 401);
+
+  const okLogin = await (
+    await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'admin123', rememberMe: true }),
+    })
+  ).json();
+  assert.equal(okLogin.ok, true);
+  assert.equal(okLogin.user.id, 'ST-01');
+  assert.ok(okLogin.session.token.length >= 32);
+
+  const meRes = await (
+    await fetch(`${base}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${okLogin.session.token}` },
+    })
+  ).json();
+  assert.equal(meRes.authenticated, true);
+  assert.equal(meRes.user.name, '陈工');
+
+  const chgPwd = await (
+    await fetch(`${base}/api/auth/change-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${okLogin.session.token}`,
+      },
+      body: JSON.stringify({ oldPassword: 'admin123', newPassword: 'newpassword1' }),
+    })
+  ).json();
+  assert.equal(chgPwd.ok, true);
+
+  const adminReset = await (
+    await fetch(`${base}/api/auth/admin/reset-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${okLogin.session.token}`,
+      },
+      body: JSON.stringify({ targetUserId: 'ST-01' }),
+    })
+  ).json();
+  assert.equal(adminReset.ok, true);
+
+  const afterLogoutMe = await fetch(`${base}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${okLogin.session.token}` },
+  });
+  assert.equal(afterLogoutMe.status, 401);
+
   const resetRes = await (
     await fetch(`${base}/api/reset`, {
       method: 'POST',
@@ -72,7 +128,7 @@ try {
   ).json();
   assert.equal(resetRes.ok, true);
   assert.equal(resetRes.dbStats.tables.work_orders, 20);
-  console.log('   ✓ REST API 健康检查、表预览、事务写入与重置全部验证通过');
+  console.log('   ✓ REST API 健康检查、登录认证/改密/重置、表预览、事务写入与重置全部验证通过');
 } finally {
   server.close();
   apiDb.close();

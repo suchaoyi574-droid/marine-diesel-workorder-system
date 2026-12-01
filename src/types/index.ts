@@ -237,6 +237,34 @@ export interface DbStatusInfo {
   lastSyncedAt?: string;
 }
 
+export interface AuthSessionInfo {
+  token: string;
+  userId: string;
+  username: string;
+  expiresAt: string;
+  rememberMe: boolean;
+  authSource: StorageMode;
+}
+
+export interface LoginAuditLog {
+  id: string;
+  timestamp: string;
+  username: string;
+  userId?: string;
+  userName?: string;
+  roleLabel?: string;
+  success: boolean;
+  message: string;
+}
+
+export interface UserAccountMeta {
+  userId: string;
+  username: string;
+  lastLoginAt?: string;
+  failedAttempts: number;
+  lockedUntil?: string;
+}
+
 export interface ToastMessage {
   id: string;
   type: 'success' | 'error' | 'warning' | 'info';

@@ -25,10 +25,18 @@ function sendJson(res, statusCode, payload) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Cache-Control': 'no-store',
   });
   res.end(body);
+}
+
+function extractBearerToken(req) {
+  const header = req.headers.authorization || '';
+  if (header.toLowerCase().startsWith('bearer ')) {
+    return header.slice(7).trim();
+  }
+  return '';
 }
 
 function readJsonBody(req) {
@@ -68,10 +76,106 @@ export async function createAppServer({ dbPath } = {}) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization',
         });
         res.end();
         return;
+      }
+
+      // ================= AUTH REST API =================
+      if (pathname === '/api/auth/login' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const result = db.authenticateUser(
+          body?.username,
+          body?.password,
+          body?.rememberMe !== false
+        );
+        if (!result.ok) {
+          return sendJson(res, 401, {
+            ok: false,
+            message: result.message,
+            loginLogs: db.getLoginLogs(50),
+          });
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          user: result.user,
+          session: result.session,
+          state: db.getFullState(),
+          snapshots: db.getSnapshots(),
+          loginLogs: db.getLoginLogs(50),
+          accountsMeta: db.getAccountsMeta(),
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname === '/api/auth/me' && req.method === 'GET') {
+        const token = extractBearerToken(req);
+        const validated = db.validateSession(token);
+        if (!validated) {
+          return sendJson(res, 401, { authenticated: false });
+        }
+        return sendJson(res, 200, {
+          authenticated: true,
+          user: validated.user,
+          session: validated.session,
+          loginLogs: db.getLoginLogs(50),
+          accountsMeta: db.getAccountsMeta(),
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname === '/api/auth/logout' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        db.logoutSession(token);
+        return sendJson(res, 200, {
+          ok: true,
+          loginLogs: db.getLoginLogs(50),
+          dbStats: db.getDbStats(),
+        });
+      }
+
+      if (pathname === '/api/auth/change-password' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        const validated = db.validateSession(token);
+        if (!validated) {
+          return sendJson(res, 401, { ok: false, message: '登录会话已失效，请重新登录。' });
+        }
+        const body = await readJsonBody(req);
+        const resPwd = db.changeUserPassword(
+          validated.user.id,
+          body?.oldPassword || '',
+          body?.newPassword || ''
+        );
+        return sendJson(res, resPwd.ok ? 200 : 400, {
+          ...resPwd,
+          loginLogs: db.getLoginLogs(50),
+        });
+      }
+
+      if (pathname === '/api/auth/admin/reset-password' && req.method === 'POST') {
+        const token = extractBearerToken(req);
+        const validated = db.validateSession(token);
+        if (!validated || validated.user.role !== 'admin') {
+          return sendJson(res, 403, { ok: false, message: '仅系统管理员有权重置员工密码。' });
+        }
+        const body = await readJsonBody(req);
+        const resReset = db.adminResetPassword(
+          body?.targetUserId,
+          validated.user.name
+        );
+        return sendJson(res, resReset.ok ? 200 : 400, {
+          ...resReset,
+          loginLogs: db.getLoginLogs(50),
+          accountsMeta: db.getAccountsMeta(),
+        });
+      }
+
+      if (pathname === '/api/auth/logs' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          loginLogs: db.getLoginLogs(50),
+          accountsMeta: db.getAccountsMeta(),
+        });
       }
 
       // ================= REST API =================
@@ -83,6 +187,8 @@ export async function createAppServer({ dbPath } = {}) {
         return sendJson(res, 200, {
           state: db.getFullState(),
           snapshots: db.getSnapshots(),
+          loginLogs: db.getLoginLogs(50),
+          accountsMeta: db.getAccountsMeta(),
           dbStats: db.getDbStats(),
         });
       }

@@ -8,6 +8,8 @@ import {
   Download,
   Edit3,
   HardDrive,
+  History,
+  KeyRound,
   RefreshCw,
   Save,
   Settings,
@@ -56,6 +58,9 @@ const DB_TABLE_LABELS: Record<string, string> = {
   spare_parts: 'spare_parts（备件库存）',
   faults: 'faults（标准故障库）',
   personnel: 'personnel（人员角色）',
+  user_accounts: 'user_accounts（登录账号密码）',
+  auth_sessions: 'auth_sessions（在线会话令牌）',
+  login_logs: 'login_logs（登录审计日志）',
   work_orders: 'work_orders（维修工单）',
   work_order_logs: 'work_order_logs（流转审计日志）',
   db_snapshots: 'db_snapshots（备份快照）',
@@ -75,8 +80,11 @@ export const SettingsPage: React.FC = () => {
     state,
     dbStatus,
     refreshFromDatabase,
+    loginLogs,
+    accountsMeta,
+    adminResetUserPassword,
+    togglePersonnelActive,
     currentUser,
-    switchUser,
     updatePersonnelSkill,
     updateFault,
     deleteFault,
@@ -316,8 +324,8 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 9 张关系表行数实时统计 */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {/* 12 张关系表行数实时统计 */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {[
                 ['engines', state.engines.length],
                 ['systems', state.systems.length],
@@ -325,6 +333,9 @@ export const SettingsPage: React.FC = () => {
                 ['spare_parts', state.spareCatalog.length],
                 ['faults', state.faults.length],
                 ['personnel', state.personnel.length],
+                ['user_accounts', accountsMeta.length || state.personnel.length],
+                ['auth_sessions', dbStatus.tables?.auth_sessions ?? 1],
+                ['login_logs', dbStatus.tables?.login_logs ?? loginLogs.length],
                 ['work_orders', state.workOrders.length],
                 [
                   'work_order_logs',
@@ -426,17 +437,17 @@ export const SettingsPage: React.FC = () => {
         </div>
       )}
 
-      {/* ================= TAB 1: 用户切换与角色权限矩阵 ================= */}
+      {/* ================= TAB 1: 账号安全管理、角色权限与登录审计 ================= */}
       {tab === 'rbac' && (
         <div className="space-y-5 text-xs">
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  人员账号快速切换与派工资质配置
+                  全员登录账号安全管理与派工资质配置（共 {state.personnel.length} 个账号）
                 </h3>
                 <p className="text-slate-500 mt-0.5">
-                  点击任意账号即可切换当前系统登录身份，实时验证菜单动态显隐与按钮禁用规则
+                  支持重置员工密码、启停账号登录权限（停用后立即拦截登录）及调整派工资质等级；切换角色请点击右上角「退出/切换」重新安全认证
                 </p>
               </div>
               <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
@@ -450,20 +461,29 @@ export const SettingsPage: React.FC = () => {
               <table className="w-full text-left">
                 <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
                   <tr>
-                    <th className="py-2.5 px-3">工号 / 姓名</th>
-                    <th className="py-2.5 px-3">系统角色</th>
-                    <th className="py-2.5 px-3">派工资质等级（可调）</th>
-                    <th className="py-2.5 px-3">所属班组与专长</th>
-                    <th className="py-2.5 px-3 text-right">切换登录</th>
+                    <th className="py-2.5 px-3">工号 / 姓名 / 登录名</th>
+                    <th className="py-2.5 px-3">角色与岗位</th>
+                    <th className="py-2.5 px-3">派工资质等级</th>
+                    <th className="py-2.5 px-3">账号状态 / 最近登录</th>
+                    <th className="py-2.5 px-3 text-right">账号安全操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {state.personnel.map((p) => {
                     const isSelf = p.id === currentUser.id;
+                    const meta = accountsMeta.find((a) => a.userId === p.id);
+                    const loginName =
+                      meta?.username || (p.id === 'ST-01' ? 'admin' : p.employeeNo);
                     return (
                       <tr
                         key={p.id}
-                        className={isSelf ? 'bg-sky-50/60' : 'hover:bg-slate-50'}
+                        className={
+                          isSelf
+                            ? 'bg-sky-50/60'
+                            : !p.active
+                              ? 'bg-rose-50/30 opacity-80'
+                              : 'hover:bg-slate-50'
+                        }
                       >
                         <td className="py-2.5 px-3">
                           <div className="font-bold text-slate-800">
@@ -474,12 +494,15 @@ export const SettingsPage: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          <div className="font-mono text-[11px] text-slate-400">
-                            {p.employeeNo}
+                          <div className="font-mono text-[11px] text-slate-500">
+                            {p.employeeNo} · 登录名：{loginName}
                           </div>
                         </td>
                         <td className="py-2.5 px-3">
-                          <RoleBadge role={p.role} />
+                          <div className="flex items-center gap-1.5">
+                            <RoleBadge role={p.role} />
+                            <span className="text-slate-500">{p.jobTitle}</span>
+                          </div>
                         </td>
                         <td className="py-2.5 px-3">
                           <div className="flex items-center gap-2">
@@ -502,25 +525,43 @@ export const SettingsPage: React.FC = () => {
                           </div>
                         </td>
                         <td className="py-2.5 px-3">
-                          <div className="font-medium text-slate-700">
-                            {p.department}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {p.specialty}
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                              p.active
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border border-rose-200'
+                            }`}
+                          >
+                            {p.active ? '正常启用' : '已停用'}
+                          </span>
+                          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                            {meta?.lastLoginAt
+                              ? `最近登录：${meta.lastLoginAt}`
+                              : '尚未记录登录'}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-right">
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void adminResetUserPassword(p.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-medium"
+                          >
+                            <KeyRound className="w-3 h-3 text-sky-600" />
+                            重置密码
+                          </button>
                           <button
                             type="button"
                             disabled={isSelf}
-                            onClick={() => switchUser(p.id)}
-                            className={`px-3 py-1.5 rounded-lg font-medium ${
+                            onClick={() => togglePersonnelActive(p.id)}
+                            className={`px-2.5 py-1.5 rounded-lg font-medium ${
                               isSelf
-                                ? 'bg-slate-100 text-slate-400 cursor-default'
-                                : 'bg-navy-800 text-white hover:bg-navy-700'
+                                ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                : p.active
+                                  ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+                                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
                             }`}
                           >
-                            {isSelf ? '已登录' : '切换为此用户'}
+                            {p.active ? '停用' : '启用'}
                           </button>
                         </td>
                       </tr>
@@ -529,6 +570,67 @@ export const SettingsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
+          </div>
+
+          {/* 登录安全审计日志 */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <History className="w-4 h-4 text-sky-600" />
+                登录与身份认证安全审计日志（最近 {loginLogs.length} 条）
+              </h3>
+              <span className="text-[11px] text-slate-400">
+                实时记录登录成功、密码错误拦截、停用拒绝及安全登出事件
+              </span>
+            </div>
+            {loginLogs.length === 0 ? (
+              <div className="py-6 text-center text-slate-400">
+                暂无登录审计日志
+              </div>
+            ) : (
+              <div className="overflow-x-auto border border-slate-200 rounded-lg max-h-60">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
+                    <tr>
+                      <th className="py-2 px-3">时间</th>
+                      <th className="py-2 px-3">登录账号</th>
+                      <th className="py-2 px-3">用户 / 角色</th>
+                      <th className="py-2 px-3">结果</th>
+                      <th className="py-2 px-3">审计详情</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loginLogs.map((log) => (
+                      <tr key={log.id} className="hover:bg-slate-50/70">
+                        <td className="py-2 px-3 font-mono text-slate-500 whitespace-nowrap">
+                          {log.timestamp}
+                        </td>
+                        <td className="py-2 px-3 font-mono font-semibold text-navy-800">
+                          {log.username}
+                        </td>
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          {log.userName ? `${log.userName} (${log.roleLabel})` : '--'}
+                        </td>
+                        <td className="py-2 px-3 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              log.success
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border border-rose-200'
+                            }`}
+                          >
+                            {log.success ? '通过' : '拦截'}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-slate-600">
+                          {log.message}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* 3类角色权限矩阵对照表 */}

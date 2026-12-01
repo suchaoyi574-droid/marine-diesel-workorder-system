@@ -9,16 +9,19 @@ import React, {
 } from 'react';
 import type {
   AppDataState,
+  AuthSessionInfo,
   DbStatusInfo,
   EngineModel,
   EquipmentComponent,
   FaultDefinition,
   LocalSnapshotRecord,
+  LoginAuditLog,
   MenuKey,
   Personnel,
   Priority,
   SystemBackupPayload,
   ToastMessage,
+  UserAccountMeta,
   WorkOrder,
   WorkOrderStatus,
 } from '../types';
@@ -41,11 +44,26 @@ import {
   savePersistedState,
 } from '../utils/storage';
 import {
+  apiAdminResetPassword,
+  apiChangePassword,
+  apiLogin,
+  apiLogout,
+  apiValidateSession,
   deleteSnapshotFromBackend,
   fetchBackendBootstrap,
   saveSnapshotToBackend,
   syncStateToBackend,
 } from '../utils/apiClient';
+import {
+  appendLocalLoginLog,
+  changeLocalPassword,
+  clearStoredSession,
+  loadLocalLoginLogs,
+  loadStoredSession,
+  resetLocalPassword,
+  saveStoredSession,
+  verifyLocalLogin,
+} from '../utils/auth';
 import { formatSparePartsText } from '../utils/csvHelper';
 
 export interface CreateWorkOrderInput {
@@ -77,6 +95,23 @@ interface AppContextValue {
   state: AppDataState;
   dbStatus: DbStatusInfo;
   refreshFromDatabase: () => Promise<void>;
+  authReady: boolean;
+  isAuthenticated: boolean;
+  authSession: AuthSessionInfo | null;
+  loginLogs: LoginAuditLog[];
+  accountsMeta: UserAccountMeta[];
+  login: (
+    username: string,
+    password: string,
+    rememberMe: boolean
+  ) => Promise<ActionResult<Personnel>>;
+  logout: () => Promise<void>;
+  changePassword: (
+    oldPassword: string,
+    newPassword: string
+  ) => Promise<ActionResult>;
+  adminResetUserPassword: (targetUserId: string) => Promise<ActionResult>;
+  togglePersonnelActive: (targetUserId: string) => ActionResult;
   currentUser: Personnel;
   activeMenu: MenuKey;
   setActiveMenu: (menu: MenuKey) => void;
@@ -181,6 +216,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     mode: 'local',
     database: '浏览器本地存储 (localStorage 离线模式)',
   });
+  const [authReady, setAuthReady] = useState(() =>
+    typeof window !== 'undefined' && window.location.protocol === 'file:'
+  );
+  const [authSession, setAuthSession] = useState<AuthSessionInfo | null>(() => {
+    if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
+      return loadStoredSession();
+    }
+    return null;
+  });
+  const [loginLogs, setLoginLogs] = useState<LoginAuditLog[]>(() =>
+    loadLocalLoginLogs()
+  );
+  const [accountsMeta, setAccountsMeta] = useState<UserAccountMeta[]>([]);
   const sqliteConnectedRef = useRef(false);
   const skipNextSyncRef = useRef(false);
 
@@ -214,21 +262,228 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
-  // 启动时自动探测 SQLite 后端数据库：连通则切换为真实 SQLite 持久化模式，否则自动保持离线本地模式
+  // 启动时自动探测 SQLite 后端数据库并恢复/校验登录会话
   const refreshFromDatabase = useCallback(async () => {
     const boot = await fetchBackendBootstrap();
+    const stored = loadStoredSession();
+
     if (boot.connected && boot.state) {
       sqliteConnectedRef.current = true;
       skipNextSyncRef.current = true;
       setState(boot.state);
       if (boot.snapshots) setSnapshots(boot.snapshots);
+      if (boot.loginLogs) setLoginLogs(boot.loginLogs);
+      if (boot.accountsMeta) setAccountsMeta(boot.accountsMeta);
       if (boot.dbStats) setDbStatus(boot.dbStats);
+
+      if (stored && stored.authSource === 'sqlite') {
+        const checked = await apiValidateSession(stored.token);
+        if (checked.authenticated && checked.user && checked.session) {
+          setAuthSession(checked.session);
+          skipNextSyncRef.current = true;
+          setState((prev) => ({ ...prev, currentUserId: checked.user!.id }));
+          if (checked.loginLogs) setLoginLogs(checked.loginLogs);
+          if (checked.accountsMeta) setAccountsMeta(checked.accountsMeta);
+          setActiveMenuRaw((curr) =>
+            canAccessMenu(checked.user!, curr) ? curr : 'dashboard'
+          );
+        } else {
+          clearStoredSession();
+          setAuthSession(null);
+        }
+      } else {
+        setAuthSession(null);
+      }
+    } else if (stored) {
+      const localState = loadPersistedState();
+      const matched = localState.personnel.find(
+        (p) => p.id === stored.userId && p.active
+      );
+      if (matched) {
+        setAuthSession(stored);
+        setState((prev) => ({ ...prev, currentUserId: matched.id }));
+        setActiveMenuRaw((curr) =>
+          canAccessMenu(matched, curr) ? curr : 'dashboard'
+        );
+      } else {
+        clearStoredSession();
+        setAuthSession(null);
+      }
     }
+
+    setAuthReady(true);
   }, []);
 
   useEffect(() => {
     void refreshFromDatabase();
   }, [refreshFromDatabase]);
+
+  const login = useCallback(
+    async (
+      username: string,
+      password: string,
+      rememberMe: boolean
+    ): Promise<ActionResult<Personnel>> => {
+      // 优先走真实 SQLite 后端认证
+      if (sqliteConnectedRef.current) {
+        const res = await apiLogin(username, password, rememberMe);
+        if (res.reachable) {
+          if (res.loginLogs) setLoginLogs(res.loginLogs);
+          if (!res.ok || !res.user || !res.session) {
+            return { ok: false, message: res.message || '账号或密码错误' };
+          }
+          saveStoredSession(res.session);
+          setAuthSession(res.session);
+          if (res.state) {
+            skipNextSyncRef.current = true;
+            setState({ ...res.state, currentUserId: res.user.id });
+          } else {
+            setState((prev) => ({ ...prev, currentUserId: res.user!.id }));
+          }
+          if (res.snapshots) setSnapshots(res.snapshots);
+          if (res.accountsMeta) setAccountsMeta(res.accountsMeta);
+          if (res.dbStats) setDbStatus(res.dbStats);
+          setActiveMenuRaw('dashboard');
+          pushToast(
+            'success',
+            `欢迎登录：${res.user.name}（${res.user.jobTitle}）`,
+            `角色【${res.user.roleLabel}】｜已通过 SQLite 安全认证`
+          );
+          return { ok: true, message: '登录成功', data: res.user };
+        }
+      }
+
+      // 离线/静态模式兜底认证
+      const localRes = verifyLocalLogin(
+        state.personnel,
+        username,
+        password,
+        rememberMe
+      );
+      setLoginLogs(loadLocalLoginLogs());
+      if (!localRes.ok) {
+        return { ok: false, message: localRes.message };
+      }
+      setAuthSession(localRes.session);
+      setState((prev) => ({ ...prev, currentUserId: localRes.user.id }));
+      setActiveMenuRaw('dashboard');
+      pushToast(
+        'success',
+        `欢迎登录：${localRes.user.name}（${localRes.user.jobTitle}）`,
+        `角色【${localRes.user.roleLabel}】｜资质【${localRes.user.skillLevel}】`
+      );
+      return { ok: true, message: '登录成功', data: localRes.user };
+    },
+    [state.personnel, pushToast]
+  );
+
+  const logout = useCallback(async () => {
+    const token = authSession?.token;
+    const prevUser = currentUser;
+    if (sqliteConnectedRef.current && token) {
+      const res = await apiLogout(token);
+      if (res?.loginLogs) setLoginLogs(res.loginLogs);
+      if (res?.dbStats) setDbStatus(res.dbStats);
+    } else if (prevUser) {
+      appendLocalLoginLog({
+        username: authSession?.username || prevUser.employeeNo,
+        userId: prevUser.id,
+        userName: prevUser.name,
+        roleLabel: prevUser.roleLabel,
+        success: true,
+        message: '主动安全退出登录',
+      });
+      setLoginLogs(loadLocalLoginLogs());
+    }
+    clearStoredSession();
+    setAuthSession(null);
+    setActiveMenuRaw('dashboard');
+    pushToast('info', '已安全退出登录', '会话已销毁，请使用账号密码重新登录');
+  }, [authSession, currentUser, pushToast]);
+
+  const changePassword = useCallback(
+    async (oldPassword: string, newPassword: string): Promise<ActionResult> => {
+      if (sqliteConnectedRef.current && authSession?.token) {
+        const res = await apiChangePassword(
+          authSession.token,
+          oldPassword,
+          newPassword
+        );
+        if (res.reachable) {
+          if (res.loginLogs) setLoginLogs(res.loginLogs);
+          if (res.ok) pushToast('success', '密码修改成功', res.message);
+          return { ok: res.ok, message: res.message };
+        }
+      }
+      const localRes = changeLocalPassword(
+        currentUser,
+        oldPassword,
+        newPassword
+      );
+      if (localRes.ok) pushToast('success', '密码修改成功', localRes.message);
+      return localRes;
+    },
+    [authSession, currentUser, pushToast]
+  );
+
+  const adminResetUserPassword = useCallback(
+    async (targetUserId: string): Promise<ActionResult> => {
+      if (!hasPermission(currentUser, 'access_settings')) {
+        const msg = getPermissionDenyReason(currentUser, 'access_settings');
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      const target = state.personnel.find((p) => p.id === targetUserId);
+      if (!target) return { ok: false, message: '未找到目标账号。' };
+
+      if (sqliteConnectedRef.current && authSession?.token) {
+        const res = await apiAdminResetPassword(authSession.token, targetUserId);
+        if (res.reachable) {
+          if (res.loginLogs) setLoginLogs(res.loginLogs);
+          if (res.accountsMeta) setAccountsMeta(res.accountsMeta);
+          if (res.ok) pushToast('success', '已重置登录密码', res.message);
+          else pushToast('error', '重置失败', res.message);
+          return { ok: res.ok, message: res.message };
+        }
+      }
+      const localRes = resetLocalPassword(target);
+      pushToast('success', '已重置登录密码', localRes.message);
+      return localRes;
+    },
+    [authSession, currentUser, state.personnel, pushToast]
+  );
+
+  const togglePersonnelActive = useCallback(
+    (targetUserId: string): ActionResult => {
+      if (!hasPermission(currentUser, 'access_settings')) {
+        const msg = getPermissionDenyReason(currentUser, 'access_settings');
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (targetUserId === currentUser.id) {
+        const msg = '禁止停用当前正在登录的管理员自身账号。';
+        pushToast('warning', '操作拦截', msg);
+        return { ok: false, message: msg };
+      }
+      const target = state.personnel.find((p) => p.id === targetUserId);
+      if (!target) return { ok: false, message: '未找到目标账号。' };
+      const nextActive = !target.active;
+      setState((prev) => ({
+        ...prev,
+        personnel: prev.personnel.map((p) =>
+          p.id === targetUserId ? { ...p, active: nextActive } : p
+        ),
+        lastModifiedAt: formatTimestamp(),
+      }));
+      pushToast(
+        nextActive ? 'success' : 'warning',
+        `账号已${nextActive ? '启用' : '停用'}：${target.name}`,
+        nextActive ? '该账号已恢复正常登录与派工资格' : '该账号已禁止登录并移出可派工池'
+      );
+      return { ok: true, message: '状态已更新' };
+    },
+    [currentUser, state.personnel, pushToast]
+  );
 
   // 每次状态变更：双写本地 localStorage + 若已连接 SQLite 后端则实时事务写入 marine_diesel.db
   useEffect(() => {
@@ -1026,6 +1281,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     state,
     dbStatus,
     refreshFromDatabase,
+    authReady,
+    isAuthenticated: Boolean(authSession),
+    authSession,
+    loginLogs,
+    accountsMeta,
+    login,
+    logout,
+    changePassword,
+    adminResetUserPassword,
+    togglePersonnelActive,
     currentUser,
     activeMenu,
     setActiveMenu,

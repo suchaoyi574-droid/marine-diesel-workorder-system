@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,10 +15,33 @@ export const ALLOWED_PREVIEW_TABLES = [
   'spare_parts',
   'faults',
   'personnel',
+  'user_accounts',
+  'auth_sessions',
+  'login_logs',
   'work_orders',
   'work_order_logs',
   'db_snapshots',
 ];
+
+function hashPasswordScrypt(password, salt) {
+  return crypto.scryptSync(String(password), String(salt), 32).toString('hex');
+}
+
+function verifyPasswordScrypt(password, salt, expectedHex) {
+  const actual = crypto.scryptSync(String(password), String(salt), 32);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+function getDefaultUsernameForStaff(p) {
+  if (p.id === 'ST-01' || p.role === 'admin') return 'admin';
+  return p.employeeNo || p.id;
+}
+
+function getDefaultPasswordForStaff(p) {
+  return p.id === 'ST-01' || p.role === 'admin' ? 'admin123' : '123456';
+}
 
 let cachedSeedData = null;
 
@@ -244,12 +268,75 @@ export class MarineDieselDB {
         payload_json TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS user_accounts (
+        user_id TEXT PRIMARY KEY,
+        username TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        password_salt TEXT NOT NULL,
+        failed_attempts INTEGER NOT NULL DEFAULT 0,
+        locked_until TEXT,
+        last_login_at TEXT,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS auth_sessions (
+        token TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        username TEXT NOT NULL,
+        role TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        remember_me INTEGER NOT NULL DEFAULT 1
+      );
+
+      CREATE TABLE IF NOT EXISTS login_logs (
+        id TEXT PRIMARY KEY,
+        timestamp TEXT NOT NULL,
+        username TEXT NOT NULL,
+        user_id TEXT,
+        user_name TEXT,
+        role_label TEXT,
+        success INTEGER NOT NULL,
+        message TEXT NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS idx_systems_engine ON systems(engine_id);
       CREATE INDEX IF NOT EXISTS idx_components_system ON components(system_id);
       CREATE INDEX IF NOT EXISTS idx_faults_component ON faults(component_id);
       CREATE INDEX IF NOT EXISTS idx_work_orders_status ON work_orders(status);
       CREATE INDEX IF NOT EXISTS idx_work_order_logs_wo ON work_order_logs(work_order_id, seq);
+      CREATE INDEX IF NOT EXISTS idx_login_logs_ts ON login_logs(timestamp DESC);
     `);
+  }
+
+  ensureAuthAccountsSynced() {
+    const staffRows = this.db.prepare('SELECT * FROM personnel').all();
+    const checkAcc = this.db.prepare(
+      'SELECT user_id FROM user_accounts WHERE user_id = ?'
+    );
+    const insAcc = this.db.prepare(`
+      INSERT INTO user_accounts (
+        user_id, username, password_hash, password_salt, failed_attempts, updated_at
+      ) VALUES (?, ?, ?, ?, 0, ?)
+    `);
+    const now = nowTimestamp();
+    for (const s of staffRows) {
+      if (!checkAcc.get(s.id)) {
+        const personObj = { id: s.id, employeeNo: s.employee_no, role: s.role };
+        const baseUser = getDefaultUsernameForStaff(personObj);
+        // 避免重复 username 冲突
+        const existsName = this.db
+          .prepare('SELECT user_id FROM user_accounts WHERE LOWER(username) = LOWER(?)')
+          .get(baseUser);
+        const finalUsername = existsName ? s.employee_no || s.id : baseUser;
+        const salt = crypto.randomBytes(16).toString('hex');
+        const hash = hashPasswordScrypt(
+          getDefaultPasswordForStaff(personObj),
+          salt
+        );
+        insAcc.run(s.id, finalUsername, hash, salt, now);
+      }
+    }
   }
 
   async ensureSeeded() {
@@ -257,7 +344,7 @@ export class MarineDieselDB {
     if (row.cnt === 0) {
       const seed = await loadAuthoritativeSeed();
       this.saveFullState({
-        schemaVersion: '2.0.0',
+        schemaVersion: '2.1.0',
         currentUserId: seed.personnel[0]?.id || 'ST-01',
         engines: seed.engines,
         systems: seed.systems,
@@ -269,6 +356,7 @@ export class MarineDieselDB {
         lastModifiedAt: nowTimestamp(),
       });
     }
+    this.ensureAuthAccountsSynced();
   }
 
   saveFullState(state) {
@@ -512,6 +600,7 @@ export class MarineDieselDB {
       }
 
       this.db.exec('COMMIT; PRAGMA foreign_keys = ON;');
+      this.ensureAuthAccountsSynced();
       return { ok: true, lastModifiedAt: now };
     } catch (err) {
       this.db.exec('ROLLBACK; PRAGMA foreign_keys = ON;');
@@ -802,6 +891,359 @@ export class MarineDieselDB {
     };
   }
 
+  recordLoginLog({ username, userId, userName, roleLabel, success, message }) {
+    const entry = {
+      id: `AUTHLOG-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      timestamp: nowTimestamp(),
+      username: username || '(空)',
+      userId: userId || null,
+      userName: userName || null,
+      roleLabel: roleLabel || null,
+      success: success ? 1 : 0,
+      message,
+    };
+    this.db
+      .prepare(
+        `INSERT INTO login_logs (id, timestamp, username, user_id, user_name, role_label, success, message)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        entry.id,
+        entry.timestamp,
+        entry.username,
+        entry.userId,
+        entry.userName,
+        entry.roleLabel,
+        entry.success,
+        entry.message
+      );
+    return {
+      id: entry.id,
+      timestamp: entry.timestamp,
+      username: entry.username,
+      userId: entry.userId || undefined,
+      userName: entry.userName || undefined,
+      roleLabel: entry.roleLabel || undefined,
+      success: Boolean(entry.success),
+      message: entry.message,
+    };
+  }
+
+  getLoginLogs(limit = 50) {
+    return this.db
+      .prepare('SELECT * FROM login_logs ORDER BY rowid DESC LIMIT ?')
+      .all(limit)
+      .map((r) => ({
+        id: r.id,
+        timestamp: r.timestamp,
+        username: r.username,
+        userId: r.user_id || undefined,
+        userName: r.user_name || undefined,
+        roleLabel: r.role_label || undefined,
+        success: Boolean(r.success),
+        message: r.message,
+      }));
+  }
+
+  getAccountsMeta() {
+    return this.db
+      .prepare(
+        'SELECT user_id, username, last_login_at, failed_attempts, locked_until FROM user_accounts'
+      )
+      .all()
+      .map((r) => ({
+        userId: r.user_id,
+        username: r.username,
+        lastLoginAt: r.last_login_at || undefined,
+        failedAttempts: r.failed_attempts || 0,
+        lockedUntil: r.locked_until || undefined,
+      }));
+  }
+
+  authenticateUser(identifier, password, rememberMe = true) {
+    this.ensureAuthAccountsSynced();
+    const kw = String(identifier || '').trim();
+    if (!kw || !password) {
+      return { ok: false, message: '请输入登录账号与密码。' };
+    }
+
+    // 支持按 username(如 admin)、工号(ST-02)、姓名(李工) 匹配
+    const row = this.db
+      .prepare(
+        `SELECT p.*, a.username, a.password_hash, a.password_salt, a.failed_attempts, a.locked_until
+         FROM personnel p
+         JOIN user_accounts a ON a.user_id = p.id
+         WHERE LOWER(a.username) = LOWER(?) OR LOWER(p.employee_no) = LOWER(?) OR LOWER(p.name) = LOWER(?)
+         LIMIT 1`
+      )
+      .get(kw, kw, kw);
+
+    if (!row) {
+      this.recordLoginLog({
+        username: kw,
+        success: false,
+        message: '账号不存在（未匹配工号/姓名/快捷账号）',
+      });
+      return {
+        ok: false,
+        message: '账号不存在，请核对工号（如 ST-02）、姓名或快捷账号（如 admin）。',
+      };
+    }
+
+    if (!row.active) {
+      this.recordLoginLog({
+        username: kw,
+        userId: row.id,
+        userName: row.name,
+        roleLabel: row.role_label,
+        success: false,
+        message: '账号已被系统管理员停用，拒绝登录',
+      });
+      return {
+        ok: false,
+        message: `账号【${row.name}】已被系统管理员停用，请联系管理员启用后再登录。`,
+      };
+    }
+
+    if (row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
+      const remainSec = Math.ceil(
+        (new Date(row.locked_until).getTime() - Date.now()) / 1000
+      );
+      this.recordLoginLog({
+        username: kw,
+        userId: row.id,
+        userName: row.name,
+        roleLabel: row.role_label,
+        success: false,
+        message: `账号处于安全锁定中（剩余 ${remainSec} 秒）`,
+      });
+      return {
+        ok: false,
+        message: `密码连续错误过多，账号已临时锁定，请 ${remainSec} 秒后再试或联系管理员重置密码。`,
+      };
+    }
+
+    const valid = verifyPasswordScrypt(
+      password,
+      row.password_salt,
+      row.password_hash
+    );
+
+    if (!valid) {
+      const nextFails = (row.failed_attempts || 0) + 1;
+      const shouldLock = nextFails >= 5;
+      const lockUntil = shouldLock
+        ? new Date(Date.now() + 2 * 60 * 1000).toISOString()
+        : null;
+      this.db
+        .prepare(
+          'UPDATE user_accounts SET failed_attempts = ?, locked_until = ?, updated_at = ? WHERE user_id = ?'
+        )
+        .run(nextFails, lockUntil, nowTimestamp(), row.id);
+
+      const msg = shouldLock
+        ? '密码连续错误 5 次，账号已安全锁定 2 分钟。'
+        : `密码错误（已输错 ${nextFails}/5 次，默认管理员 admin123，员工 123456）。`;
+
+      this.recordLoginLog({
+        username: kw,
+        userId: row.id,
+        userName: row.name,
+        roleLabel: row.role_label,
+        success: false,
+        message: msg,
+      });
+      return { ok: false, message: msg };
+    }
+
+    // 登录成功：清空失败计数、创建高熵会话 Token 写入 auth_sessions
+    const now = nowTimestamp();
+    const token = crypto.randomBytes(32).toString('hex');
+    const ttlMs = (rememberMe ? 7 * 24 : 24) * 3600 * 1000;
+    const expiresAt = new Date(Date.now() + ttlMs).toISOString();
+
+    this.db
+      .prepare(
+        'UPDATE user_accounts SET failed_attempts = 0, locked_until = NULL, last_login_at = ?, updated_at = ? WHERE user_id = ?'
+      )
+      .run(now, now, row.id);
+
+    this.db
+      .prepare(
+        `INSERT INTO auth_sessions (token, user_id, username, role, created_at, expires_at, remember_me)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(token, row.id, row.username, row.role, now, expiresAt, rememberMe ? 1 : 0);
+
+    this.db
+      .prepare('INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)')
+      .run('currentUserId', row.id);
+
+    this.recordLoginLog({
+      username: row.username,
+      userId: row.id,
+      userName: row.name,
+      roleLabel: row.role_label,
+      success: true,
+      message: `SQLite 身份认证成功（${rememberMe ? '7天记住登录' : '单次会话'}）`,
+    });
+
+    const user = {
+      id: row.id,
+      employeeNo: row.employee_no,
+      name: row.name,
+      role: row.role,
+      roleLabel: row.role_label,
+      jobTitle: row.job_title,
+      skillLevel: row.skill_level,
+      department: row.department,
+      phone: row.phone,
+      specialty: row.specialty,
+      active: Boolean(row.active),
+    };
+
+    const session = {
+      token,
+      userId: row.id,
+      username: row.username,
+      expiresAt,
+      rememberMe: Boolean(rememberMe),
+      authSource: 'sqlite',
+    };
+
+    return { ok: true, user, session };
+  }
+
+  validateSession(token) {
+    if (!token) return null;
+    const row = this.db
+      .prepare(
+        `SELECT s.token, s.username, s.expires_at, s.remember_me, p.*
+         FROM auth_sessions s
+         JOIN personnel p ON p.id = s.user_id
+         WHERE s.token = ?`
+      )
+      .get(token);
+
+    if (!row) return null;
+    if (!row.active || new Date(row.expires_at).getTime() < Date.now()) {
+      this.db.prepare('DELETE FROM auth_sessions WHERE token = ?').run(token);
+      return null;
+    }
+
+    return {
+      user: {
+        id: row.id,
+        employeeNo: row.employee_no,
+        name: row.name,
+        role: row.role,
+        roleLabel: row.role_label,
+        jobTitle: row.job_title,
+        skillLevel: row.skill_level,
+        department: row.department,
+        phone: row.phone,
+        specialty: row.specialty,
+        active: Boolean(row.active),
+      },
+      session: {
+        token: row.token,
+        userId: row.id,
+        username: row.username,
+        expiresAt: row.expires_at,
+        rememberMe: Boolean(row.remember_me),
+        authSource: 'sqlite',
+      },
+    };
+  }
+
+  logoutSession(token) {
+    const info = this.validateSession(token);
+    if (token) {
+      this.db.prepare('DELETE FROM auth_sessions WHERE token = ?').run(token);
+    }
+    if (info) {
+      this.recordLoginLog({
+        username: info.session.username,
+        userId: info.user.id,
+        userName: info.user.name,
+        roleLabel: info.user.roleLabel,
+        success: true,
+        message: '主动安全退出登录并注销服务端会话',
+      });
+    }
+  }
+
+  changeUserPassword(userId, oldPassword, newPassword) {
+    if (!newPassword || String(newPassword).length < 6) {
+      return { ok: false, message: '新密码长度不能少于 6 位。' };
+    }
+    const acc = this.db
+      .prepare(
+        `SELECT a.*, p.name, p.role_label FROM user_accounts a
+         JOIN personnel p ON p.id = a.user_id WHERE a.user_id = ?`
+      )
+      .get(userId);
+    if (!acc) return { ok: false, message: '账号不存在。' };
+
+    if (!verifyPasswordScrypt(oldPassword, acc.password_salt, acc.password_hash)) {
+      return { ok: false, message: '当前原密码输入不正确。' };
+    }
+
+    const newSalt = crypto.randomBytes(16).toString('hex');
+    const newHash = hashPasswordScrypt(newPassword, newSalt);
+    this.db
+      .prepare(
+        'UPDATE user_accounts SET password_hash = ?, password_salt = ?, failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?'
+      )
+      .run(newHash, newSalt, nowTimestamp(), userId);
+
+    this.recordLoginLog({
+      username: acc.username,
+      userId,
+      userName: acc.name,
+      roleLabel: acc.role_label,
+      success: true,
+      message: '用户自助修改登录密码（已加盐哈希更新至 SQLite）',
+    });
+    return { ok: true, message: '密码已成功更新至 SQLite 数据库！' };
+  }
+
+  adminResetPassword(targetUserId, operatorName) {
+    const p = this.db
+      .prepare('SELECT * FROM personnel WHERE id = ?')
+      .get(targetUserId);
+    if (!p) return { ok: false, message: '未找到目标人员账号。' };
+
+    const defaultPwd = getDefaultPasswordForStaff({
+      id: p.id,
+      employeeNo: p.employee_no,
+      role: p.role,
+    });
+    const newSalt = crypto.randomBytes(16).toString('hex');
+    const newHash = hashPasswordScrypt(defaultPwd, newSalt);
+    this.db
+      .prepare(
+        'UPDATE user_accounts SET password_hash = ?, password_salt = ?, failed_attempts = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?'
+      )
+      .run(newHash, newSalt, nowTimestamp(), targetUserId);
+    this.db
+      .prepare('DELETE FROM auth_sessions WHERE user_id = ?')
+      .run(targetUserId);
+
+    this.recordLoginLog({
+      username: p.employee_no,
+      userId: p.id,
+      userName: p.name,
+      roleLabel: p.role_label,
+      success: true,
+      message: `管理员【${operatorName}】重置密码为默认密码并解除锁定`,
+    });
+    return {
+      ok: true,
+      message: `已将【${p.name}】密码重置为默认密码：${defaultPwd}`,
+    };
+  }
+
   previewTable(tableName, limit = 50) {
     if (!ALLOWED_PREVIEW_TABLES.includes(tableName)) {
       throw new Error(`不允许查询的数据表：${tableName}`);
@@ -810,7 +1252,18 @@ export class MarineDieselDB {
     const rows = this.db
       .prepare(`SELECT * FROM ${tableName} LIMIT ?`)
       .all(safeLimit);
-    return rows.map((r) => ({ ...r }));
+    // 检视 user_accounts / auth_sessions 时对敏感凭据脱敏展示
+    return rows.map((r) => {
+      const obj = { ...r };
+      if (tableName === 'user_accounts') {
+        if (obj.password_hash) obj.password_hash = `${String(obj.password_hash).slice(0, 14)}…(scrypt脱敏)`;
+        if (obj.password_salt) obj.password_salt = `${String(obj.password_salt).slice(0, 8)}…`;
+      }
+      if (tableName === 'auth_sessions' && obj.token) {
+        obj.token = `${String(obj.token).slice(0, 12)}…(会话令牌)`;
+      }
+      return obj;
+    });
   }
 
   close() {
