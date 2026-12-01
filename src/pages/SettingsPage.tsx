@@ -1,0 +1,763 @@
+import React, { useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ArchiveRestore,
+  BookMarked,
+  Check,
+  Download,
+  Edit3,
+  HardDrive,
+  RefreshCw,
+  Save,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Upload,
+  UserCog,
+  X,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import type {
+  FaultDefinition,
+  FaultLevel,
+  PermissionKey,
+  SkillLevel,
+  UserRole,
+} from '../types';
+import {
+  FaultLevelBadge,
+  RoleBadge,
+  SkillLevelBadge,
+} from '../components/Badges';
+import {
+  PERMISSION_LABELS,
+  ROLE_MENU_ACCESS,
+  ROLE_META,
+  ROLE_PERMISSIONS,
+  hasPermission,
+} from '../utils/rbac';
+import { buildBackupPayload, getStorageUsageBytes } from '../utils/storage';
+import {
+  decodeBufferSmart,
+  triggerBrowserDownload,
+  validateBackupJson,
+} from '../utils/csvHelper';
+
+type SettingsTab = 'rbac' | 'fault_dict' | 'backup' | 'danger';
+
+const MENU_NAMES: Record<string, string> = {
+  dashboard: '数据看板',
+  workorders: '工单管理',
+  equipment: '设备管理',
+  faults: '故障管理',
+  data_io: '数据导入导出',
+  settings: '系统设置',
+};
+
+export const SettingsPage: React.FC = () => {
+  const {
+    state,
+    currentUser,
+    switchUser,
+    updatePersonnelSkill,
+    updateFault,
+    deleteFault,
+    snapshots,
+    createLocalSnapshot,
+    restoreLocalSnapshot,
+    deleteLocalSnapshot,
+    restoreFromBackupPayload,
+    clearDemoWorkOrders,
+    resetAllToSeedData,
+    pushToast,
+  } = useApp();
+
+  const [tab, setTab] = useState<SettingsTab>('rbac');
+  const [snapshotLabel, setSnapshotLabel] = useState('');
+  const [editingFault, setEditingFault] = useState<FaultDefinition | null>(
+    null
+  );
+  const [confirmAction, setConfirmAction] = useState<
+    null | 'clear_orders' | 'reset_seed'
+  >(null);
+  const backupInputRef = useRef<HTMLInputElement>(null);
+
+  if (!hasPermission(currentUser, 'access_settings')) {
+    return (
+      <div className="bg-white rounded-xl border border-rose-200 p-10 text-center space-y-2">
+        <ShieldAlert className="w-10 h-10 text-rose-500 mx-auto" />
+        <h3 className="text-base font-bold text-slate-800">
+          系统设置访问受限（RBAC 权限拦截）
+        </h3>
+        <p className="text-xs text-slate-500">
+          当前登录角色为【{currentUser.roleLabel}】，仅【系统管理员】可访问系统设置、备份恢复与数据清空功能。
+        </p>
+      </div>
+    );
+  }
+
+  const storageInfo = getStorageUsageBytes();
+
+  const handleSaveFaultEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFault) return;
+    const res = updateFault(editingFault);
+    if (res.ok) setEditingFault(null);
+  };
+
+  const handleExportBackupFile = () => {
+    const payload = buildBackupPayload(state, '系统设置手动备份');
+    triggerBrowserDownload(
+      JSON.stringify(payload, null, 2),
+      `marine_diesel_backup_${Date.now()}.json`,
+      'application/json;charset=utf-8'
+    );
+    pushToast('success', '已导出全量 JSON 备份文件');
+  };
+
+  const handleImportBackupFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    const { text } = decodeBufferSmart(buf);
+    const checked = validateBackupJson(text);
+    if (!checked.valid) {
+      pushToast('error', '备份恢复失败', checked.error);
+    } else {
+      restoreFromBackupPayload(checked.payload);
+    }
+    if (backupInputRef.current) backupInputRef.current.value = '';
+  };
+
+  const roles: UserRole[] = ['admin', 'supervisor', 'technician'];
+  const allPerms = Object.keys(PERMISSION_LABELS) as PermissionKey[];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+          <Settings className="w-5 h-5 text-navy-700" />
+          系统设置与运维管理中心
+        </h2>
+        <p className="text-xs text-slate-500 mt-1">
+          支持用户切换与角色权限矩阵管理、故障字典维护、本地/文件双模式系统备份恢复及演示数据清空重置
+        </p>
+      </div>
+
+      {/* 页签导航 */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 text-xs">
+        {[
+          { key: 'rbac' as const, label: '用户切换与角色权限', icon: UserCog },
+          {
+            key: 'fault_dict' as const,
+            label: `故障字典维护 (${state.faults.length})`,
+            icon: BookMarked,
+          },
+          {
+            key: 'backup' as const,
+            label: `系统数据备份与恢复 (${snapshots.length})`,
+            icon: ArchiveRestore,
+          },
+          {
+            key: 'danger' as const,
+            label: '演示数据清空与出厂重置',
+            icon: AlertTriangle,
+          },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setTab(item.key)}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold transition ${
+                active
+                  ? 'bg-navy-800 text-white shadow-sm'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ================= TAB 1: 用户切换与角色权限矩阵 ================= */}
+      {tab === 'rbac' && (
+        <div className="space-y-5 text-xs">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  人员账号快速切换与派工资质配置
+                </h3>
+                <p className="text-slate-500 mt-0.5">
+                  点击任意账号即可切换当前系统登录身份，实时验证菜单动态显隐与按钮禁用规则
+                </p>
+              </div>
+              <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+                <span className="text-slate-500">当前登录：</span>
+                <strong className="text-navy-900">{currentUser.name}</strong>
+                <RoleBadge role={currentUser.role} />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border border-slate-200 rounded-lg">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-3">工号 / 姓名</th>
+                    <th className="py-2.5 px-3">系统角色</th>
+                    <th className="py-2.5 px-3">派工资质等级（可调）</th>
+                    <th className="py-2.5 px-3">所属班组与专长</th>
+                    <th className="py-2.5 px-3 text-right">切换登录</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {state.personnel.map((p) => {
+                    const isSelf = p.id === currentUser.id;
+                    return (
+                      <tr
+                        key={p.id}
+                        className={isSelf ? 'bg-sky-50/60' : 'hover:bg-slate-50'}
+                      >
+                        <td className="py-2.5 px-3">
+                          <div className="font-bold text-slate-800">
+                            {p.name}
+                            {isSelf && (
+                              <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-sky-600 text-white">
+                                当前
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-400">
+                            {p.employeeNo}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <RoleBadge role={p.role} />
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2">
+                            <SkillLevelBadge level={p.skillLevel} />
+                            <select
+                              aria-label={`调整${p.name}的资质等级`}
+                              value={p.skillLevel}
+                              onChange={(e) =>
+                                updatePersonnelSkill(
+                                  p.id,
+                                  e.target.value as SkillLevel
+                                )
+                              }
+                              className="px-2 py-1 border border-slate-200 rounded bg-white text-[11px]"
+                            >
+                              <option value="初级">初级</option>
+                              <option value="中级">中级</option>
+                              <option value="高级">高级</option>
+                            </select>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="font-medium text-slate-700">
+                            {p.department}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {p.specialty}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            disabled={isSelf}
+                            onClick={() => switchUser(p.id)}
+                            className={`px-3 py-1.5 rounded-lg font-medium ${
+                              isSelf
+                                ? 'bg-slate-100 text-slate-400 cursor-default'
+                                : 'bg-navy-800 text-white hover:bg-navy-700'
+                            }`}
+                          >
+                            {isSelf ? '已登录' : '切换为此用户'}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 3类角色权限矩阵对照表 */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              三类角色 RBAC 菜单与操作按钮权限矩阵
+            </h3>
+            <div className="overflow-x-auto border border-slate-200 rounded-lg">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-4">权限项 / 菜单范围</th>
+                    {roles.map((r) => (
+                      <th key={r} className="py-2.5 px-4 text-center">
+                        <RoleBadge role={r} />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  <tr className="bg-slate-50/50">
+                    <td className="py-2.5 px-4 font-semibold text-slate-700">
+                      可见导航菜单
+                    </td>
+                    {roles.map((r) => (
+                      <td key={r} className="py-2.5 px-4 text-center text-[11px]">
+                        {ROLE_MENU_ACCESS[r]
+                          .map((m) => MENU_NAMES[m])
+                          .join('、')}
+                      </td>
+                    ))}
+                  </tr>
+                  {allPerms.map((perm) => (
+                    <tr key={perm} className="hover:bg-slate-50/70">
+                      <td className="py-2 px-4 text-slate-700">
+                        {PERMISSION_LABELS[perm]}
+                      </td>
+                      {roles.map((r) => {
+                        const allowed = ROLE_PERMISSIONS[r].includes(perm);
+                        return (
+                          <td key={r} className="py-2 px-4 text-center">
+                            {allowed ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                                <Check className="w-3.5 h-3.5" />
+                                允许
+                              </span>
+                            ) : (
+                              <span className="text-rose-500 font-medium">
+                                禁用 / 拦截
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+              {roles.map((r) => (
+                <div
+                  key={r}
+                  className="p-3 rounded-lg bg-slate-50 border border-slate-200"
+                >
+                  <RoleBadge role={r} />
+                  <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">
+                    {ROLE_META[r].description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 2: 故障字典维护 ================= */}
+      {tab === 'fault_dict' && (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-xs">
+          <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                标准故障字典维护（实时同步至 F2 四级联动与 F3 工单新增）
+              </h3>
+              <p className="text-slate-500 mt-0.5">
+                可直接编辑各条故障的名称、故障等级、参考工时与排查工艺；未被引用的条目支持删除
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="py-2.5 px-4">编码</th>
+                  <th className="py-2.5 px-3">故障名称</th>
+                  <th className="py-2.5 px-3">故障等级</th>
+                  <th className="py-2.5 px-3">参考工时</th>
+                  <th className="py-2.5 px-3">备件数量</th>
+                  <th className="py-2.5 px-4 text-right">维护操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {state.faults.map((f) => (
+                  <tr key={f.id} className="hover:bg-slate-50/70">
+                    <td className="py-2.5 px-4 font-mono text-slate-500">
+                      {f.code}
+                    </td>
+                    <td className="py-2.5 px-3 font-medium text-slate-800 max-w-md">
+                      {f.faultName}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <FaultLevelBadge level={f.faultLevel} />
+                    </td>
+                    <td className="py-2.5 px-3 font-mono">{f.estimatedHours}h</td>
+                    <td className="py-2.5 px-3">{f.spareParts.length} 项</td>
+                    <td className="py-2.5 px-4 text-right space-x-2 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setEditingFault({ ...f })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 font-medium"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteFault(f.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        删除
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 3: 系统数据备份与恢复 ================= */}
+      {tab === 'backup' && (
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* 本地快照创建 */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <HardDrive className="w-4 h-4 text-sky-600" />
+                  浏览器本地备份快照点
+                </h3>
+                <span className="font-mono text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                  本地存储占用：{storageInfo.totalKB} KB
+                </span>
+              </div>
+              <p className="text-slate-500">
+                在执行批量导入、清空演示数据或大版本测试前，可先创建一个本地还原点，支持一键无损回滚。
+              </p>
+              <div className="flex gap-2">
+                <input
+                  value={snapshotLabel}
+                  onChange={(e) => setSnapshotLabel(e.target.value)}
+                  placeholder="输入快照备注（如：12月验收演示前基线备份）"
+                  className="flex-1 px-3 py-2 border border-slate-300 rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    createLocalSnapshot(snapshotLabel || '手动系统备份快照');
+                    setSnapshotLabel('');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-navy-800 text-white font-semibold hover:bg-navy-700 shrink-0"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  立即创建快照
+                </button>
+              </div>
+            </div>
+
+            {/* JSON 文件级备份恢复 */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3.5">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <ArchiveRestore className="w-4 h-4 text-emerald-600" />
+                离线 JSON 文件级备份与恢复
+              </h3>
+              <p className="text-slate-500">
+                将全量业务数据下载为本地 JSON 归档文件，或直接上传 JSON 备份文件覆盖恢复整个系统。
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleExportBackupFile}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  下载离线备份 JSON
+                </button>
+                <input
+                  ref={backupInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleImportBackupFile}
+                  className="hidden"
+                  id="settings-backup-upload"
+                />
+                <label
+                  htmlFor="settings-backup-upload"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  从 JSON 文件恢复
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* 历史快照列表 */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-5 py-3 border-b border-slate-200 font-bold text-slate-800">
+              历史本地快照记录（最多保留最近 10 个）
+            </div>
+            {snapshots.length === 0 ? (
+              <div className="py-10 text-center text-slate-400">
+                尚未创建本地快照点，点击上方「立即创建快照」即可生成还原点
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {snapshots.map((snap) => (
+                  <div
+                    key={snap.id}
+                    className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-800">
+                        {snap.label}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        创建时间：{snap.createdAt} · 操作人：{snap.operatorName} ·
+                        整机 {snap.summary.engines} 台 / 故障库 {snap.summary.faults} 条 /
+                        工单 {snap.summary.workOrders} 条
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => restoreLocalSnapshot(snap.id)}
+                        className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-medium hover:bg-sky-700"
+                      >
+                        恢复此快照
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteLocalSnapshot(snap.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        aria-label="删除快照"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= TAB 4: 演示数据清空与重置 ================= */}
+      {tab === 'danger' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-xs">
+          <div className="bg-white rounded-xl border border-rose-200 shadow-sm p-5 space-y-3">
+            <div className="flex items-center gap-2 text-rose-700 font-bold text-sm">
+              <Trash2 className="w-4 h-4" />
+              清空全部演示工单数据
+            </div>
+            <p className="text-slate-600 leading-relaxed">
+              清空当前全部 <strong>{state.workOrders.length}</strong> 条维修工单记录，保留三型柴油机三级设备树、标准故障库及人员名单。清空后数据看板 4 项 KPI 实时归零且刷新页面后保持清空状态。
+            </p>
+            <button
+              type="button"
+              onClick={() => setConfirmAction('clear_orders')}
+              className="px-4 py-2 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
+            >
+              清空演示工单
+            </button>
+          </div>
+
+          <div className="bg-white rounded-xl border border-sky-200 shadow-sm p-5 space-y-3">
+            <div className="flex items-center gap-2 text-navy-900 font-bold text-sm">
+              <RefreshCw className="w-4 h-4 text-sky-600" />
+              恢复出厂全量演示种子数据
+            </div>
+            <p className="text-slate-600 leading-relaxed">
+              一键重新载入初始三型柴油机（16PA6V-280STC / 6L32/40 / CHD622V20CR）、45个二级部件、36条故障库、9名人员与14条覆盖全状态机的标准演示工单，便于重复演示与回归验收。
+            </p>
+            <button
+              type="button"
+              onClick={() => setConfirmAction('reset_seed')}
+              className="px-4 py-2 rounded-lg bg-navy-800 text-white font-semibold hover:bg-navy-700"
+            >
+              恢复出厂演示数据
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 故障编辑弹窗 */}
+      {editingFault && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full overflow-hidden">
+            <div className="px-5 py-3.5 bg-navy-900 text-white flex items-center justify-between">
+              <h3 className="text-sm font-semibold">
+                编辑故障字典：{editingFault.code}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingFault(null)}
+                className="text-slate-300 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={handleSaveFaultEdit}
+              className="p-5 space-y-3.5 text-xs"
+            >
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  故障名称
+                </label>
+                <input
+                  required
+                  value={editingFault.faultName}
+                  onChange={(e) =>
+                    setEditingFault({
+                      ...editingFault,
+                      faultName: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    故障等级
+                  </label>
+                  <select
+                    value={editingFault.faultLevel}
+                    onChange={(e) =>
+                      setEditingFault({
+                        ...editingFault,
+                        faultLevel: e.target.value as FaultLevel,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="初级">初级</option>
+                    <option value="中级">中级</option>
+                    <option value="高级">高级</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    参考修复工时 (h)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    value={editingFault.estimatedHours}
+                    onChange={(e) =>
+                      setEditingFault({
+                        ...editingFault,
+                        estimatedHours: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  标准排查与维修步骤 (SOP)
+                </label>
+                <textarea
+                  rows={3}
+                  value={editingFault.troubleshootingSteps}
+                  onChange={(e) =>
+                    setEditingFault({
+                      ...editingFault,
+                      troubleshootingSteps: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingFault(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-navy-800 text-white font-semibold"
+                >
+                  保存修改
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 高危操作二次确认弹窗 */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  {confirmAction === 'clear_orders'
+                    ? '确认清空全部演示工单数据？'
+                    : '确认恢复出厂全量演示种子数据？'}
+                </h4>
+                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  {confirmAction === 'clear_orders'
+                    ? '该操作将清空全部工单记录并将看板 KPI 归零（建议操作前先创建本地快照）。基础设备台账与故障字典不受影响。'
+                    : '该操作将使用初始三型机台账、45个部件、36条故障库与14条全流程演示工单覆盖当前本地数据。'}
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs text-slate-600"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmAction === 'clear_orders') {
+                    clearDemoWorkOrders();
+                  } else {
+                    resetAllToSeedData();
+                  }
+                  setConfirmAction(null);
+                }}
+                className={`px-4 py-2 rounded-lg text-xs font-semibold text-white ${
+                  confirmAction === 'clear_orders'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-navy-800 hover:bg-navy-700'
+                }`}
+              >
+                确认执行
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
