@@ -1,0 +1,19 @@
+{
+  "name": "船用柴油机维修工单管理系统 (MD-WOMS)",
+  "short_name": "MD-WOMS",
+  "description": "远洋船舶柴油机三级设备台账、故障诊断、LOTO安全工单流转、试车热工验收与离线维保管理系统",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f2f6fc",
+  "theme_color": "#0c1b33",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
