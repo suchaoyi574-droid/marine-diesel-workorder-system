@@ -206,6 +206,50 @@ export const WorkOrdersPage: React.FC = () => {
     );
   };
 
+  // 按顶部「归属视角」先裁剪出当前视角内的工单集，使下方 6 格状态统计条与列表 100% 同源，避免出现「瓷砖显示 1、点进去列表为 0」的错位
+  const scopedWorkOrders = useMemo(() => {
+    if (scopeFilter === 'MINE_ASSIGNED') {
+      return visibleWorkOrders.filter((w) => w.assigneeId === currentUser.id);
+    }
+    if (scopeFilter === 'MINE_REPORTED') {
+      return visibleWorkOrders.filter((w) => isReportedByMe(w));
+    }
+    return visibleWorkOrders;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleWorkOrders, scopeFilter, currentUser.id, currentUser.name]);
+
+  const scopedKpis = useMemo(
+    () => computeDashboardKPIs(scopedWorkOrders),
+    [scopedWorkOrders]
+  );
+
+  const scopeShortLabel =
+    scopeFilter === 'MINE_ASSIGNED'
+      ? '指派给我的'
+      : scopeFilter === 'MINE_REPORTED'
+        ? '我报修的'
+        : isGlobalManager
+          ? '全部工单'
+          : '与我相关';
+
+  const scopeActiveLabel =
+    scopeFilter === 'MINE_ASSIGNED'
+      ? '指派给我的在办'
+      : scopeFilter === 'MINE_REPORTED'
+        ? '我报修的在办'
+        : isGlobalManager
+          ? '全部在办工单'
+          : '我的在办工单';
+
+  const scopeHistoryLabel =
+    scopeFilter === 'MINE_ASSIGNED'
+      ? '指派给我的历史'
+      : scopeFilter === 'MINE_REPORTED'
+        ? '我报修的历史'
+        : isGlobalManager
+          ? '历史工单（已验收）'
+          : '我的历史工单';
+
   // 我报修的在办工单数（已验收工单归入历史工单，不计入当前待办）
   const myActiveReportedCount = useMemo(
     () =>
@@ -220,22 +264,19 @@ export const WorkOrdersPage: React.FC = () => {
 
   const overdueCount = useMemo(
     () =>
-      visibleWorkOrders.filter((w) => getOrderDueState(w) === 'overdue').length,
-    [visibleWorkOrders]
+      scopedWorkOrders.filter((w) => getOrderDueState(w) === 'overdue').length,
+    [scopedWorkOrders]
   );
 
   const dueTodayCount = useMemo(
     () =>
-      visibleWorkOrders.filter((w) => getOrderDueState(w) === 'today').length,
-    [visibleWorkOrders]
+      scopedWorkOrders.filter((w) => getOrderDueState(w) === 'today').length,
+    [scopedWorkOrders]
   );
 
   const filteredOrders = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    const list = visibleWorkOrders.filter((wo) => {
-      if (scopeFilter === 'MINE_ASSIGNED' && wo.assigneeId !== currentUser.id)
-        return false;
-      if (scopeFilter === 'MINE_REPORTED' && !isReportedByMe(wo)) return false;
+    const list = scopedWorkOrders.filter((wo) => {
       if (statusFilter === 'UNACCEPTED') {
         if (wo.status === '已验收') return false;
       } else if (statusFilter !== 'ALL' && wo.status !== statusFilter) {
@@ -288,10 +329,8 @@ export const WorkOrdersPage: React.FC = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    visibleWorkOrders,
-    scopeFilter,
+    scopedWorkOrders,
     currentUser.id,
-    currentUser.name,
     newlyAssignedOrderIds,
     statusFilter,
     dueFilter,
@@ -361,16 +400,15 @@ export const WorkOrdersPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 个人归属视角快捷切换条（当前待办与已验收历史工单清晰分离） */}
+      {/* 个人归属视角快捷切换条（当前待办与已验收历史工单清晰分离，切换归属自动回到该视角的全部在办） */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button
           type="button"
           data-testid="scope-all"
           onClick={() => {
             setScopeFilter('ALL');
-            if (statusFilter === '已验收' || statusFilter === 'ALL') {
-              setStatusFilter('UNACCEPTED');
-            }
+            setStatusFilter('UNACCEPTED');
+            setDueFilter('ALL');
           }}
           className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
             scopeFilter === 'ALL' && !isViewingHistory
@@ -385,12 +423,11 @@ export const WorkOrdersPage: React.FC = () => {
           data-testid="scope-mine-assigned"
           onClick={() => {
             setScopeFilter('MINE_ASSIGNED');
-            if (statusFilter === '已验收' || statusFilter === 'ALL') {
-              setStatusFilter('UNACCEPTED');
-            }
+            setStatusFilter('UNACCEPTED');
+            setDueFilter('ALL');
           }}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border transition ${
-            scopeFilter === 'MINE_ASSIGNED' && !isViewingHistory
+            scopeFilter === 'MINE_ASSIGNED'
               ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
               : newlyAssignedOrderIds.length > 0
                 ? 'bg-amber-50 text-amber-900 border-amber-300 ring-2 ring-amber-400/30'
@@ -401,7 +438,7 @@ export const WorkOrdersPage: React.FC = () => {
           指派给我的（属于我）
           <span
             className={`font-mono px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-              scopeFilter === 'MINE_ASSIGNED' && !isViewingHistory
+              scopeFilter === 'MINE_ASSIGNED'
                 ? 'bg-white/20 text-white'
                 : 'bg-sky-600 text-white'
             }`}
@@ -414,12 +451,11 @@ export const WorkOrdersPage: React.FC = () => {
           data-testid="scope-mine-reported"
           onClick={() => {
             setScopeFilter('MINE_REPORTED');
-            if (statusFilter === '已验收' || statusFilter === 'ALL') {
-              setStatusFilter('UNACCEPTED');
-            }
+            setStatusFilter('UNACCEPTED');
+            setDueFilter('ALL');
           }}
           className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
-            scopeFilter === 'MINE_REPORTED' && !isViewingHistory
+            scopeFilter === 'MINE_REPORTED'
               ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
           }`}
@@ -432,9 +468,10 @@ export const WorkOrdersPage: React.FC = () => {
           onClick={() => {
             setScopeFilter('ALL');
             setStatusFilter('已验收');
+            setDueFilter('ALL');
           }}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border transition ${
-            isViewingHistory
+            scopeFilter === 'ALL' && isViewingHistory
               ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
               : 'bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
           }`}
@@ -443,7 +480,7 @@ export const WorkOrdersPage: React.FC = () => {
           {isGlobalManager ? '历史工单（已验收）' : '我的历史工单（已验收）'}
           <span
             className={`font-mono px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-              isViewingHistory
+              scopeFilter === 'ALL' && isViewingHistory
                 ? 'bg-white/20 text-white'
                 : 'bg-emerald-600 text-white'
             }`}
@@ -479,25 +516,21 @@ export const WorkOrdersPage: React.FC = () => {
         )}
       </div>
 
-      {/* 状态快捷筛选与同源统计条（前 5 格只统计当前待办工单，第 6 格独立归档「历史工单 · 已验收」） */}
+      {/* 状态快捷筛选与同源统计条（严格随上方归属视角联动，前 5 格只统计当前待办，第 6 格独立归档已验收历史） */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {STATUS_OPTIONS.map((st) => {
           const isHistoryTile = st === '已验收';
           const count =
             st === 'UNACCEPTED'
-              ? kpis.pendingOrders
+              ? scopedKpis.pendingOrders
               : st === 'ALL'
-                ? kpis.totalOrders
-                : kpis.statusCounts[st];
+                ? scopedKpis.totalOrders
+                : scopedKpis.statusCounts[st];
           const label =
             st === 'UNACCEPTED'
-              ? isGlobalManager
-                ? '全部在办工单'
-                : '我的在办工单'
+              ? scopeActiveLabel
               : isHistoryTile
-                ? isGlobalManager
-                  ? '历史工单（已验收）'
-                  : '我的历史工单'
+                ? scopeHistoryLabel
                 : st;
           const active = statusFilter === st;
           return (
@@ -562,17 +595,24 @@ export const WorkOrdersPage: React.FC = () => {
           className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
         >
           <option value="UNACCEPTED">
-            {isGlobalManager ? '全部在办工单' : '我的在办工单'} ({kpis.pendingOrders})
+            {scopeActiveLabel} ({scopedKpis.pendingOrders})
           </option>
-          <option value="待派单">待派单 ({kpis.statusCounts['待派单']})</option>
-          <option value="已派单">已派单 ({kpis.statusCounts['已派单']})</option>
-          <option value="维修中">维修中 ({kpis.statusCounts['维修中']})</option>
-          <option value="试车中">试车中 ({kpis.statusCounts['试车中']})</option>
+          <option value="待派单">待派单 ({scopedKpis.statusCounts['待派单']})</option>
+          <option value="已派单">已派单 ({scopedKpis.statusCounts['已派单']})</option>
+          <option value="维修中">维修中 ({scopedKpis.statusCounts['维修中']})</option>
+          <option value="试车中">试车中 ({scopedKpis.statusCounts['试车中']})</option>
           <option value="已验收">
-            {isGlobalManager ? '历史工单 · 已验收' : '我的历史工单 · 已验收'} ({kpis.acceptedOrders})
+            {scopeHistoryLabel} ({scopedKpis.acceptedOrders})
           </option>
           <option value="ALL">
-            {isGlobalManager ? '含历史全部记录' : '与我相关全部记录'} ({kpis.totalOrders})
+            {scopeFilter === 'MINE_ASSIGNED'
+              ? '指派给我的全部记录'
+              : scopeFilter === 'MINE_REPORTED'
+                ? '我报修的全部记录'
+                : isGlobalManager
+                  ? '含历史全部记录'
+                  : '与我相关全部记录'}{' '}
+            ({scopedKpis.totalOrders})
           </option>
         </select>
 
@@ -647,15 +687,15 @@ export const WorkOrdersPage: React.FC = () => {
         <span className="text-slate-400 ml-auto">
           {isViewingHistory ? (
             <>
-              历史工单：显示{' '}
+              {scopeHistoryLabel}：显示{' '}
               <strong className="text-emerald-700">{filteredOrders.length}</strong> /{' '}
-              {kpis.acceptedOrders} 条已验收
+              {scopedKpis.acceptedOrders} 条已验收
             </>
           ) : (
             <>
               显示 <strong className="text-slate-700">{filteredOrders.length}</strong> /{' '}
-              {kpis.pendingOrders} 条在办 · 历史已验收{' '}
-              <strong className="text-emerald-700">{kpis.acceptedOrders}</strong> 条
+              {scopedKpis.pendingOrders} 条在办 · 已验收{' '}
+              <strong className="text-emerald-700">{scopedKpis.acceptedOrders}</strong> 条
             </>
           )}
         </span>
@@ -667,8 +707,30 @@ export const WorkOrdersPage: React.FC = () => {
         className="md:hidden space-y-3"
       >
         {paginatedOrders.length === 0 ? (
-          <div className="rounded-2xl surface-card py-12 text-center text-slate-400 text-xs">
-            当前筛选条件下暂无工单记录
+          <div className="rounded-2xl surface-card py-12 px-4 text-center text-slate-400 text-xs space-y-2.5">
+            <div>
+              当前筛选条件（{scopeShortLabel} ·{' '}
+              {statusFilter === 'UNACCEPTED'
+                ? '在办'
+                : statusFilter === 'ALL'
+                  ? '全部状态'
+                  : statusFilter}
+              ）下暂无工单记录
+            </div>
+            {(scopeFilter !== 'ALL' ||
+              statusFilter !== 'UNACCEPTED' ||
+              dueFilter !== 'ALL' ||
+              engineFilter !== 'ALL' ||
+              levelFilter !== 'ALL' ||
+              keyword.trim()) && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-semibold hover:bg-sky-100"
+              >
+                重置筛选查看全部在办
+              </button>
+            )}
           </div>
         ) : (
           paginatedOrders.map((wo) => {
@@ -775,7 +837,31 @@ export const WorkOrdersPage: React.FC = () => {
                     colSpan={7}
                     className="py-14 text-center text-slate-400 text-sm"
                   >
-                    当前筛选条件下暂无工单记录
+                    <div className="space-y-2.5">
+                      <div>
+                        当前筛选条件（{scopeShortLabel} ·{' '}
+                        {statusFilter === 'UNACCEPTED'
+                          ? '在办'
+                          : statusFilter === 'ALL'
+                            ? '全部状态'
+                            : statusFilter}
+                        ）下暂无工单记录
+                      </div>
+                      {(scopeFilter !== 'ALL' ||
+                        statusFilter !== 'UNACCEPTED' ||
+                        dueFilter !== 'ALL' ||
+                        engineFilter !== 'ALL' ||
+                        levelFilter !== 'ALL' ||
+                        keyword.trim()) && (
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs bg-sky-50 text-sky-700 border border-sky-200 font-semibold hover:bg-sky-100"
+                        >
+                          重置筛选查看全部在办
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (
