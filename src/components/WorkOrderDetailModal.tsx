@@ -728,75 +728,70 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                     </div>
                   </div>
 
-                  {!canDispatch && (
-                    <div className="rounded-lg bg-slate-100 border border-slate-200 p-2.5 text-slate-600 flex items-center gap-2">
+                  {!canDispatch ? (
+                    <div className="rounded-lg bg-slate-100 border border-slate-200 p-3 text-slate-600 flex items-center gap-2">
                       <Lock className="w-4 h-4 text-slate-400 shrink-0" />
                       {getPermissionDenyReason(currentUser, 'dispatch_workorder')}
                     </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label
+                            htmlFor="dispatch-assignee"
+                            className="block font-semibold text-slate-700 mb-1"
+                          >
+                            选择承修人员（仅显示符合【{order.faultLevel}】故障资质人员）*
+                          </label>
+                          <select
+                            id="dispatch-assignee"
+                            value={selectedAssigneeId}
+                            onChange={(e) => setSelectedAssigneeId(e.target.value)}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                          >
+                            <option value="">-- 请选择合资格维修人员 --</option>
+                            {dispatchPool.eligible.map((tech) => {
+                              const workload = state.workOrders.filter(
+                                (w) =>
+                                  w.assigneeId === tech.id && w.status !== '已验收'
+                              ).length;
+                              return (
+                                <option key={tech.id} value={tech.id}>
+                                  {tech.name}【{tech.skillLevel}·{tech.jobTitle}】·{' '}
+                                  {tech.department}（当前在办 {workload} 单）
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="dispatch-note"
+                            className="block font-semibold text-slate-700 mb-1"
+                          >
+                            派工指令备注（选填）
+                          </label>
+                          <input
+                            id="dispatch-note"
+                            value={dispatchComment}
+                            onChange={(e) => setDispatchComment(e.target.value)}
+                            placeholder="如：请领齐备件于明日上午登船抢修"
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold bg-navy-800 text-white hover:bg-navy-700"
+                        >
+                          确认派工（待派单 → 已派单）
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </>
                   )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label
-                        htmlFor="dispatch-assignee"
-                        className="block font-semibold text-slate-700 mb-1"
-                      >
-                        选择承修人员（仅显示符合【{order.faultLevel}】故障资质人员）*
-                      </label>
-                      <select
-                        id="dispatch-assignee"
-                        disabled={!canDispatch}
-                        value={selectedAssigneeId}
-                        onChange={(e) => setSelectedAssigneeId(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-400"
-                      >
-                        <option value="">-- 请选择合资格维修人员 --</option>
-                        {dispatchPool.eligible.map((tech) => {
-                          const workload = state.workOrders.filter(
-                            (w) =>
-                              w.assigneeId === tech.id && w.status !== '已验收'
-                          ).length;
-                          return (
-                            <option key={tech.id} value={tech.id}>
-                              {tech.name}【{tech.skillLevel}·{tech.jobTitle}】·{' '}
-                              {tech.department}（当前在办 {workload} 单）
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="dispatch-note"
-                        className="block font-semibold text-slate-700 mb-1"
-                      >
-                        派工指令备注（选填）
-                      </label>
-                      <input
-                        id="dispatch-note"
-                        disabled={!canDispatch}
-                        value={dispatchComment}
-                        onChange={(e) => setDispatchComment(e.target.value)}
-                        placeholder="如：请领齐备件于明日上午登船抢修"
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={!canDispatch}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold ${
-                        canDispatch
-                          ? 'bg-navy-800 text-white hover:bg-navy-700'
-                          : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      确认派工（待派单 → 已派单）
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
                 </form>
               )}
 

@@ -33,7 +33,7 @@ import { CreateWorkOrderModal } from '../components/CreateWorkOrderModal';
 import { WorkOrderDetailModal } from '../components/WorkOrderDetailModal';
 import { WorkOrderFlowchart } from '../components/WorkOrderFlowchart';
 import { computeDashboardKPIs } from '../utils/kpi';
-import { getPermissionDenyReason, hasPermission } from '../utils/rbac';
+import { hasPermission } from '../utils/rbac';
 
 const STATUS_OPTIONS: Array<WorkOrderStatusFilter> = [
   'UNACCEPTED',
@@ -169,12 +169,15 @@ export const WorkOrdersPage: React.FC = () => {
     }
   }, [focusedWorkOrderId, acknowledgeAssignedOrder, clearFocusedWorkOrderId]);
 
-  // 同步来自设备/故障页的一键报修草稿
+  // 同步来自设备/故障页的一键建单草稿（仅领导可执行）
+  const canCreateOrder = hasPermission(currentUser, 'create_workorder');
   useEffect(() => {
-    if (quickCreateDraft) {
+    if (quickCreateDraft && canCreateOrder) {
       setShowCreateModal(true);
+    } else if (quickCreateDraft && !canCreateOrder) {
+      clearQuickCreateDraft();
     }
-  }, [quickCreateDraft]);
+  }, [quickCreateDraft, canCreateOrder, clearQuickCreateDraft]);
 
   const kpis = useMemo(
     () => computeDashboardKPIs(visibleWorkOrders),
@@ -390,14 +393,24 @@ export const WorkOrdersPage: React.FC = () => {
               : `数据权限隔离已开启：仅展示指派给【${currentUser.name}】、由您报修或曾参与流转的相关工单，无关他人工单已自动隐藏`}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-md shadow-navy-900/15 hover:-translate-y-0.5 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          新增维修工单
-        </button>
+        {canCreateOrder ? (
+          <button
+            type="button"
+            data-testid="btn-create-workorder"
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-md shadow-navy-900/15 hover:-translate-y-0.5 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            新增维修工单
+          </button>
+        ) : (
+          <span
+            data-testid="readonly-create-notice"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200"
+          >
+            建单与派工仅限领导（管理员 / 维修主管）
+          </span>
+        )}
       </div>
 
       {/* 个人归属视角快捷切换条（当前待办与已验收历史工单清晰分离，切换归属自动回到该视角的全部在办） */}
@@ -739,15 +752,28 @@ export const WorkOrdersPage: React.FC = () => {
             const flt = faultMap.get(wo.faultId);
             const isMine = wo.assigneeId === currentUser.id;
             const dueState = getOrderDueState(wo);
+            const canActStart =
+              canStart && (isMine || currentUser.role === 'admin');
+            const canActSubmit =
+              canSubmitTest && (isMine || currentUser.role === 'admin');
+            const canActAccept = canAccept && !isMine;
             const actionText =
               wo.status === '待派单'
-                ? '按等级派工'
+                ? canDispatch
+                  ? '按等级派工'
+                  : '查看详情'
                 : wo.status === '已派单'
-                  ? '接单开工'
+                  ? canActStart
+                    ? '接单开工'
+                    : '查看详情'
                   : wo.status === '维修中'
-                    ? '提请试车'
+                    ? canActSubmit
+                      ? '提请试车'
+                      : '查看详情'
                     : wo.status === '试车中'
-                      ? '试车验收'
+                      ? canActAccept
+                        ? '试车验收'
+                        : '查看详情'
                       : '查看档案';
             return (
               <div
@@ -1020,97 +1046,53 @@ export const WorkOrdersPage: React.FC = () => {
                           className={`py-3 px-3 whitespace-nowrap text-right sticky right-0 z-10 ${stickyBg} shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]`}
                         >
                         <div className="inline-flex items-center gap-1.5">
-                          {/* 状态敏感动作按钮（带角色权限禁用态） */}
-                          {wo.status === '待派单' && (
+                          {/* 状态敏感动作按钮（仅具备对应角色与归属权限时显示，杜绝非领导看到派工/越权按钮） */}
+                          {wo.status === '待派单' && canDispatch && (
                             <button
                               type="button"
-                              disabled={!canDispatch}
-                              title={
-                                !canDispatch
-                                  ? getPermissionDenyReason(
-                                      currentUser,
-                                      'dispatch_workorder'
-                                    )
-                                  : '按故障等级派工'
-                              }
+                              title="按故障等级派工"
                               onClick={() => openDetail(wo.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
-                                canDispatch
-                                  ? 'bg-sky-600 text-white hover:bg-sky-700'
-                                  : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
-                              }`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium bg-sky-600 text-white hover:bg-sky-700"
                             >
                               <UserCheck className="w-3.5 h-3.5" />
                               派工
                             </button>
                           )}
 
-                          {wo.status === '已派单' && (
-                            <button
-                              type="button"
-                              disabled={!canStart}
-                              title={
-                                !canStart
-                                  ? getPermissionDenyReason(
-                                      currentUser,
-                                      'start_repair'
-                                    )
-                                  : '接单开工'
-                              }
-                              onClick={() => openDetail(wo.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
-                                canStart
-                                  ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                  : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
-                              }`}
-                            >
-                              <Play className="w-3.5 h-3.5" />
-                              开工
-                            </button>
-                          )}
+                          {wo.status === '已派单' &&
+                            canStart &&
+                            (isMine || currentUser.role === 'admin') && (
+                              <button
+                                type="button"
+                                title="接单开工"
+                                onClick={() => openDetail(wo.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium bg-indigo-600 text-white hover:bg-indigo-700"
+                              >
+                                <Play className="w-3.5 h-3.5" />
+                                开工
+                              </button>
+                            )}
 
-                          {wo.status === '维修中' && (
-                            <button
-                              type="button"
-                              disabled={!canSubmitTest}
-                              title={
-                                !canSubmitTest
-                                  ? getPermissionDenyReason(
-                                      currentUser,
-                                      'submit_test'
-                                    )
-                                  : '完工提请试车'
-                              }
-                              onClick={() => openDetail(wo.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
-                                canSubmitTest
-                                  ? 'bg-purple-600 text-white hover:bg-purple-700'
-                                  : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
-                              }`}
-                            >
-                              <Send className="w-3.5 h-3.5" />
-                              提请试车
-                            </button>
-                          )}
+                          {wo.status === '维修中' &&
+                            canSubmitTest &&
+                            (isMine || currentUser.role === 'admin') && (
+                              <button
+                                type="button"
+                                title="完工提请试车"
+                                onClick={() => openDetail(wo.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium bg-purple-600 text-white hover:bg-purple-700"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                提请试车
+                              </button>
+                            )}
 
-                          {wo.status === '试车中' && (
+                          {wo.status === '试车中' && canAccept && !isMine && (
                             <button
                               type="button"
-                              disabled={!canAccept}
-                              title={
-                                !canAccept
-                                  ? getPermissionDenyReason(
-                                      currentUser,
-                                      'accept_workorder'
-                                    )
-                                  : '试车验收或回退'
-                              }
+                              title="试车验收或回退"
                               onClick={() => openDetail(wo.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium ${
-                                canAccept
-                                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                                  : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
-                              }`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-medium bg-emerald-600 text-white hover:bg-emerald-700"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               验收
@@ -1210,15 +1192,17 @@ export const WorkOrdersPage: React.FC = () => {
         </div>
       )}
 
-      {/* 新增工单 10 字段弹窗 */}
-      <CreateWorkOrderModal
-        open={showCreateModal}
-        initialDraft={quickCreateDraft}
-        onClose={() => {
-          setShowCreateModal(false);
-          clearQuickCreateDraft();
-        }}
-      />
+      {/* 新增工单 10 字段弹窗（仅领导可创建） */}
+      {canCreateOrder && (
+        <CreateWorkOrderModal
+          open={showCreateModal}
+          initialDraft={quickCreateDraft}
+          onClose={() => {
+            setShowCreateModal(false);
+            clearQuickCreateDraft();
+          }}
+        />
+      )}
 
       {/* 工单详情与状态机流转弹窗 */}
       <WorkOrderDetailModal

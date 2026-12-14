@@ -89,6 +89,7 @@ export const DashboardPage: React.FC = () => {
 
   const isGlobalManager =
     currentUser.role === 'admin' || currentUser.role === 'supervisor';
+  const canCreateOrder = hasPermission(currentUser, 'create_workorder');
 
   const kpis = useMemo(
     () => computeDashboardKPIs(visibleWorkOrders),
@@ -260,14 +261,16 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => openQuickCreateWorkOrder()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-400 to-cyan-400 text-navy-950 hover:from-sky-300 hover:to-cyan-300 shadow-lg shadow-sky-950/30 transition hover:-translate-y-0.5"
-            >
-              <Plus className="w-4 h-4" />
-              快速报修建单
-            </button>
+            {canCreateOrder && (
+              <button
+                type="button"
+                onClick={() => openQuickCreateWorkOrder()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-400 to-cyan-400 text-navy-950 hover:from-sky-300 hover:to-cyan-300 shadow-lg shadow-sky-950/30 transition hover:-translate-y-0.5"
+              >
+                <Plus className="w-4 h-4" />
+                快速报修建单
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveMenu('practice')}
@@ -765,7 +768,7 @@ export const DashboardPage: React.FC = () => {
                       </strong>
                     </div>
                   </div>
-                  {isUrgent && (
+                  {isUrgent && canCreateOrder && (
                     <button
                       type="button"
                       onClick={() =>

@@ -942,10 +942,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const openQuickCreateWorkOrder = useCallback(
     (draft?: QuickCreateDraft) => {
+      if (!hasPermission(currentUser, 'create_workorder')) {
+        const msg = getPermissionDenyReason(currentUser, 'create_workorder');
+        pushToast('error', '权限拦截', msg);
+        return;
+      }
       setQuickCreateDraft(draft || {});
       setActiveMenuRaw('workorders');
     },
-    []
+    [currentUser, pushToast]
   );
 
   const clearQuickCreateDraft = useCallback(() => {

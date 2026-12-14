@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import type { MenuKey } from './types';
-import { canAccessMenu } from './utils/rbac';
+import { canAccessMenu, hasPermission } from './utils/rbac';
 import { computeDashboardKPIs } from './utils/kpi';
 import { RoleBadge, SkillLevelBadge, ToastContainer } from './components/Badges';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
@@ -154,6 +154,8 @@ const AppShell: React.FC = () => {
     () => computeDashboardKPIs(visibleWorkOrders),
     [visibleWorkOrders]
   );
+
+  const canCreateOrder = hasPermission(currentUser, 'create_workorder');
 
   const activeNavMeta = NAV_ITEMS.find((n) => n.key === activeMenu);
 
@@ -500,15 +502,18 @@ const AppShell: React.FC = () => {
               )}
             </div>
 
-            {/* 快捷报修按钮 */}
-            <button
-              type="button"
-              onClick={() => openQuickCreateWorkOrder()}
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-sm hover:shadow transition whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-              快速建单
-            </button>
+            {/* 快捷建单按钮（仅领导：系统管理员 / 维修主管可见） */}
+            {canCreateOrder && (
+              <button
+                type="button"
+                data-testid="btn-topbar-quick-create"
+                onClick={() => openQuickCreateWorkOrder()}
+                className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-sm hover:shadow transition whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                快速建单
+              </button>
+            )}
 
             {/* 精简用户身份菜单（大屏展示角色徽标，中等/小屏将角色资质、改密与退出优雅收纳至下拉菜单） */}
             <div ref={userMenuRef} className="relative shrink-0">

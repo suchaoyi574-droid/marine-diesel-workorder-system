@@ -31,7 +31,7 @@ export const ROLE_META: Record<
     label: '维修人员',
     shortLabel: '维修人员',
     badgeColor: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    description: '负责现场报修新增、承接已派工单开工维修及完工提请试车；不可派工、不可试车验收、不可访问数据导入导出及系统设置。',
+    description: '仅可查看与本人相关的维修工单，负责承接已派工单开工维修及完工提请试车；不可创建工单、不可派工、不可试车验收、不可访问数据导入导出及系统设置。',
   },
 };
 
@@ -67,12 +67,12 @@ export const ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'manage_faults',
     'import_export',
   ],
-  technician: ['create_workorder', 'start_repair', 'submit_test'],
+  technician: ['start_repair', 'submit_test'],
 };
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
-  create_workorder: '新增报修工单',
-  dispatch_workorder: '按等级派工',
+  create_workorder: '创建维修工单（仅领导）',
+  dispatch_workorder: '按等级派工（仅领导）',
   start_repair: '接单开工（已派单→维修中）',
   submit_test: '完工提请试车（维修中→试车中）',
   accept_workorder: '试车验收通过（试车中→已验收）',
@@ -98,6 +98,9 @@ export function getPermissionDenyReason(
   perm: PermissionKey
 ): string {
   const permName = PERMISSION_LABELS[perm];
+  if (perm === 'create_workorder' || perm === 'dispatch_workorder') {
+    return `权限不足：当前角色【${ROLE_META[user.role].label}】无权执行「${permName}」操作，仅系统管理员（轮机长）或维修主管可执行。`;
+  }
   return `权限不足：当前角色【${ROLE_META[user.role].label}】无权执行「${permName}」操作。`;
 }
 

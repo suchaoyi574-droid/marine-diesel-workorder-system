@@ -25,6 +25,7 @@ export const FaultsPage: React.FC = () => {
   } = useApp();
 
   const canManageFaults = hasPermission(currentUser, 'manage_faults');
+  const canCreateOrder = hasPermission(currentUser, 'create_workorder');
   const denyHint = getPermissionDenyReason(currentUser, 'manage_faults');
 
   // ============ F2 四级逐级下拉联动状态 ============
@@ -448,21 +449,23 @@ export const FaultsPage: React.FC = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    openQuickCreateWorkOrder({
-                      engineId: selectedFault.engineId,
-                      systemId: selectedFault.systemId,
-                      componentId: selectedFault.componentId,
-                      faultId: selectedFault.id,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-navy-800 text-white hover:bg-navy-700 shadow-sm"
-                >
-                  <Wrench className="w-3.5 h-3.5" />
-                  以此故障一键新建维修工单
-                </button>
+                {canCreateOrder && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openQuickCreateWorkOrder({
+                        engineId: selectedFault.engineId,
+                        systemId: selectedFault.systemId,
+                        componentId: selectedFault.componentId,
+                        faultId: selectedFault.id,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-navy-800 text-white hover:bg-navy-700 shadow-sm"
+                  >
+                    <Wrench className="w-3.5 h-3.5" />
+                    以此故障一键新建维修工单
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -730,20 +733,22 @@ export const FaultsPage: React.FC = () => {
                       {flt.estimatedHours} h
                     </td>
                     <td className="py-2.5 px-4 whitespace-nowrap text-right space-x-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openQuickCreateWorkOrder({
-                            engineId: flt.engineId,
-                            systemId: flt.systemId,
-                            componentId: flt.componentId,
-                            faultId: flt.id,
-                          })
-                        }
-                        className="px-2 py-1 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 font-medium"
-                      >
-                        建工单
-                      </button>
+                      {canCreateOrder && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openQuickCreateWorkOrder({
+                              engineId: flt.engineId,
+                              systemId: flt.systemId,
+                              componentId: flt.componentId,
+                              faultId: flt.id,
+                            })
+                          }
+                          className="px-2 py-1 rounded bg-sky-50 text-sky-700 hover:bg-sky-100 font-medium"
+                        >
+                          建工单
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={!canManageFaults}

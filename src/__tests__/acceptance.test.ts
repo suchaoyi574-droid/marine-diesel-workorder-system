@@ -466,21 +466,24 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
       expect(canAccessMenu(tech, 'workorders')).toBe(true);
     });
 
-    it('派工、验收、系统设置与清空数据按钮权限应严格拦截越权角色', () => {
+    it('建单、派工、验收、系统设置与清空数据按钮权限应严格拦截越权角色', () => {
+      expect(hasPermission(tech, 'create_workorder')).toBe(false);
       expect(hasPermission(tech, 'dispatch_workorder')).toBe(false);
       expect(hasPermission(tech, 'accept_workorder')).toBe(false);
       expect(hasPermission(tech, 'reject_test')).toBe(false);
       expect(hasPermission(tech, 'access_settings')).toBe(false);
       expect(hasPermission(tech, 'clear_data')).toBe(false);
-      expect(hasPermission(tech, 'create_workorder')).toBe(true);
       expect(hasPermission(tech, 'start_repair')).toBe(true);
       expect(hasPermission(tech, 'submit_test')).toBe(true);
 
+      expect(hasPermission(supervisor, 'create_workorder')).toBe(true);
       expect(hasPermission(supervisor, 'dispatch_workorder')).toBe(true);
       expect(hasPermission(supervisor, 'accept_workorder')).toBe(true);
       expect(hasPermission(supervisor, 'access_settings')).toBe(false);
       expect(hasPermission(supervisor, 'clear_data')).toBe(false);
 
+      expect(hasPermission(admin, 'create_workorder')).toBe(true);
+      expect(hasPermission(admin, 'dispatch_workorder')).toBe(true);
       expect(hasPermission(admin, 'access_settings')).toBe(true);
       expect(hasPermission(admin, 'backup_restore')).toBe(true);
       expect(hasPermission(admin, 'clear_data')).toBe(true);

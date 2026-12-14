@@ -51,6 +51,7 @@ export const EquipmentPage: React.FC = () => {
   } = useApp();
 
   const canManage = hasPermission(currentUser, 'manage_equipment');
+  const canCreateOrder = hasPermission(currentUser, 'create_workorder');
   const denyHint = getPermissionDenyReason(currentUser, 'manage_equipment');
 
   const [selected, setSelected] = useState<SelectedNode>({
@@ -909,16 +910,18 @@ export const EquipmentPage: React.FC = () => {
                     <Trash2 className="w-3.5 h-3.5" />
                     删除整机
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openQuickCreateWorkOrder({ engineId: selectedEngine.id })
-                    }
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700"
-                  >
-                    <Wrench className="w-3.5 h-3.5" />
-                    快速报修新建工单
-                  </button>
+                  {canCreateOrder && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openQuickCreateWorkOrder({ engineId: selectedEngine.id })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700"
+                    >
+                      <Wrench className="w-3.5 h-3.5" />
+                      快速报修新建工单
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -971,7 +974,7 @@ export const EquipmentPage: React.FC = () => {
                         ）
                       </span>
                     </div>
-                    {isWarn && (
+                    {isWarn && canCreateOrder && (
                       <button
                         type="button"
                         onClick={() =>
@@ -1075,19 +1078,21 @@ export const EquipmentPage: React.FC = () => {
                     <Trash2 className="w-3.5 h-3.5" />
                     删除系统
                   </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openQuickCreateWorkOrder({
-                        engineId: selectedEngine.id,
-                        systemId: selectedSystem.id,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700"
-                  >
-                    <Wrench className="w-3.5 h-3.5" />
-                    报修此系统
-                  </button>
+                  {canCreateOrder && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openQuickCreateWorkOrder({
+                          engineId: selectedEngine.id,
+                          systemId: selectedSystem.id,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700"
+                    >
+                      <Wrench className="w-3.5 h-3.5" />
+                      报修此系统
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1244,20 +1249,22 @@ export const EquipmentPage: React.FC = () => {
                       <Trash2 className="w-3.5 h-3.5" />
                       删除部件
                     </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openQuickCreateWorkOrder({
-                          engineId: selectedEngine.id,
-                          systemId: selectedSystem.id,
-                          componentId: selectedComponent.id,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700 shadow-sm"
-                    >
-                      <Wrench className="w-3.5 h-3.5" />
-                      以此部件快速报修
-                    </button>
+                    {canCreateOrder && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openQuickCreateWorkOrder({
+                            engineId: selectedEngine.id,
+                            systemId: selectedSystem.id,
+                            componentId: selectedComponent.id,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700 shadow-sm"
+                      >
+                        <Wrench className="w-3.5 h-3.5" />
+                        以此部件快速报修
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1370,20 +1377,22 @@ export const EquipmentPage: React.FC = () => {
                             .join('、') || '无'}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openQuickCreateWorkOrder({
-                            engineId: flt.engineId,
-                            systemId: flt.systemId,
-                            componentId: flt.componentId,
-                            faultId: flt.id,
-                          })
-                        }
-                        className="shrink-0 text-[11px] px-2 py-1 rounded bg-white border border-slate-200 text-sky-700 hover:bg-sky-50 font-medium"
-                      >
-                        建工单
-                      </button>
+                      {canCreateOrder && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openQuickCreateWorkOrder({
+                              engineId: flt.engineId,
+                              systemId: flt.systemId,
+                              componentId: flt.componentId,
+                              faultId: flt.id,
+                            })
+                          }
+                          className="shrink-0 text-[11px] px-2 py-1 rounded bg-white border border-slate-200 text-sky-700 hover:bg-sky-50 font-medium"
+                        >
+                          建工单
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

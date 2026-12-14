@@ -9,6 +9,7 @@ import {
   getCylinderUnitOptions,
   validatePlanCompleteTime,
 } from '../utils/stateMachine';
+import { hasPermission } from '../utils/rbac';
 
 interface Props {
   open: boolean;
@@ -22,6 +23,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   onClose,
 }) => {
   const { state, currentUser, createWorkOrder } = useApp();
+  const canCreateOrder = hasPermission(currentUser, 'create_workorder');
 
   const [engineId, setEngineId] = useState('');
   const [systemId, setSystemId] = useState('');
@@ -152,7 +154,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     [state.workOrders]
   );
 
-  if (!open) return null;
+  if (!open || !canCreateOrder) return null;
 
   const handleEngineChange = (val: string) => {
     setEngineId(val);
