@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Anchor,
   ArrowUpRight,
   BellRing,
   ChevronDown,
@@ -9,7 +10,9 @@ import {
   ClipboardCheck,
   ClipboardList,
   GitBranch,
+  GraduationCap,
   Hourglass,
+  Plus,
   RotateCcw,
   Star,
   UserCheck,
@@ -76,6 +79,7 @@ export const DashboardPage: React.FC = () => {
     myPendingAssignedOrders,
     newlyAssignedOrderIds,
     openWorkOrderDirectly,
+    openQuickCreateWorkOrder,
     setActiveMenu,
     setWorkOrderStatusPreset,
     setWorkOrderScopePreset,
@@ -210,32 +214,58 @@ export const DashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      {/* 标题行 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Activity className="w-5 h-5 text-navy-700" />
-            船用柴油机运维监控数据看板
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            所有 KPI 指标与图表由本地业务台账同源实时计算，与工单列表统计结果保持 100% 严格一致
-          </p>
-        </div>
-        <div className="text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-1.5 shadow-sm">
-          三型在管柴油机：<strong className="text-navy-800">{state.engines.length}</strong> 台 ·
-          二级部件 <strong className="text-navy-800">{state.components.length}</strong> 个 ·
-          故障库 <strong className="text-navy-800">{state.faults.length}</strong> 条
+    <div className="space-y-6">
+      {/* 深海智维驾驶舱个性化欢迎与舰船总览横幅 */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#061327] via-[#0c2345] to-[#113663] text-white p-5 sm:p-6 shadow-xl shadow-navy-900/15 relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 marine-hero-grid opacity-90" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-sky-300/25 text-[11px] text-sky-200 backdrop-blur-sm">
+              <Anchor className="w-3.5 h-3.5 text-cyan-300" />
+              <span>
+                你好，<strong>{currentUser.name}</strong>（{currentUser.jobTitle} · {currentUser.skillLevel}资质）
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight flex items-center gap-2.5">
+              <Activity className="w-5 h-5 text-cyan-300" />
+              船用柴油机智能运维数据看板
+            </h2>
+            <p className="text-xs text-sky-100/80 max-w-2xl">
+              所有 KPI 指标与可视化图表均由底层业务台账同源实时计算 · 三型在管主机{' '}
+              <strong className="text-white">{state.engines.length}</strong> 台 · 二级部件{' '}
+              <strong className="text-white">{state.components.length}</strong> 个 · 标准故障库{' '}
+              <strong className="text-white">{state.faults.length}</strong> 条
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => openQuickCreateWorkOrder()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-400 to-cyan-400 text-navy-950 hover:from-sky-300 hover:to-cyan-300 shadow-lg shadow-sky-950/30 transition hover:-translate-y-0.5"
+            >
+              <Plus className="w-4 h-4" />
+              快速报修建单
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMenu('practice')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 border border-white/20 text-white backdrop-blur-sm transition"
+            >
+              <GraduationCap className="w-4 h-4 text-cyan-300" />
+              进入维修练习
+            </button>
+          </div>
         </div>
       </div>
 
       {/* 专属置顶区：对应人员的维修事件与实时可视化流程图 */}
       <div
         data-testid="my-flowcharts-section"
-        className={`rounded-xl border-2 shadow-sm overflow-hidden ${
+        className={`rounded-2xl border overflow-hidden transition ${
           myPendingAssignedOrders.length > 0
-            ? 'border-sky-300 bg-gradient-to-r from-sky-50 via-white to-indigo-50/40'
-            : 'border-slate-200 bg-white'
+            ? 'border-sky-300/90 bg-gradient-to-b from-sky-50/60 via-white to-white shadow-lg shadow-sky-900/10'
+            : 'surface-card'
         }`}
       >
         <div
@@ -246,8 +276,8 @@ export const DashboardPage: React.FC = () => {
           }
           className={`px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 ${
             myPendingAssignedOrders.length > 0
-              ? 'bg-sky-600 text-white border-sky-200/80'
-              : 'bg-navy-900 text-white border-navy-800'
+              ? 'bg-gradient-to-r from-sky-600 via-sky-600 to-indigo-600 text-white border-sky-500/30'
+              : 'bg-gradient-to-r from-navy-900 via-navy-800 to-sky-900 text-white border-navy-800'
           }`}
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -513,33 +543,34 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 项核心 KPI 实时统计卡片 */}
+      {/* 4 项核心 KPI 实时遥测统计卡片 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* KPI 1: 工单总数 */}
         <div
           onClick={() => jumpToOrders('ALL')}
-          className="cursor-pointer bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-navy-300 transition relative overflow-hidden"
+          className="cursor-pointer rounded-2xl surface-card surface-card-hover p-5 relative overflow-hidden"
         >
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-800 via-sky-600 to-cyan-400" />
           <div className="flex items-start justify-between">
             <div>
-              <div className="text-xs font-medium text-slate-500">工单总数</div>
+              <div className="text-xs font-semibold text-slate-500">工单总数</div>
               <div
                 data-testid="kpi-total-orders"
-                className="text-3xl font-bold font-mono text-navy-900 mt-1.5"
+                className="text-3xl font-extrabold font-mono text-navy-900 mt-2 tracking-tight"
               >
                 {kpis.totalOrders}
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-navy-800/10 text-navy-800 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-navy-800/10 to-sky-500/15 text-navy-800 border border-navy-800/10 flex items-center justify-center">
               <ClipboardList className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
             <span>
               已验收闭环 <strong className="text-emerald-700">{kpis.acceptedOrders}</strong> 单
             </span>
-            <span className="inline-flex items-center text-navy-700 font-medium">
-              查看全部 <ArrowUpRight className="w-3 h-3 ml-0.5" />
+            <span className="inline-flex items-center text-sky-700 font-semibold">
+              查看全部 <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
             </span>
           </div>
         </div>
@@ -547,60 +578,62 @@ export const DashboardPage: React.FC = () => {
         {/* KPI 2: 待处理工单数量 */}
         <div
           onClick={() => jumpToOrders('待派单')}
-          className="cursor-pointer bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:shadow-md hover:border-amber-300 transition"
+          className="cursor-pointer rounded-2xl surface-card surface-card-hover p-5 relative overflow-hidden"
         >
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400" />
           <div className="flex items-start justify-between">
             <div>
-              <div className="text-xs font-medium text-slate-500">
+              <div className="text-xs font-semibold text-slate-500">
                 待处理工单数量
               </div>
               <div
                 data-testid="kpi-pending-orders"
-                className="text-3xl font-bold font-mono text-amber-600 mt-1.5"
+                className="text-3xl font-extrabold font-mono text-amber-600 mt-2 tracking-tight"
               >
                 {kpis.pendingOrders}
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-100 to-orange-50 text-amber-600 border border-amber-200/60 flex items-center justify-center">
               <Hourglass className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap gap-x-2">
-            <span>待派 {kpis.statusCounts['待派单']}</span>
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500 flex flex-wrap gap-x-2">
+            <span>待派 <strong className="text-slate-700">{kpis.statusCounts['待派单']}</strong></span>
             <span>·</span>
-            <span>已派 {kpis.statusCounts['已派单']}</span>
+            <span>已派 <strong className="text-slate-700">{kpis.statusCounts['已派单']}</strong></span>
             <span>·</span>
-            <span>维修 {kpis.statusCounts['维修中']}</span>
+            <span>维修 <strong className="text-slate-700">{kpis.statusCounts['维修中']}</strong></span>
             <span>·</span>
-            <span>试车 {kpis.statusCounts['试车中']}</span>
+            <span>试车 <strong className="text-slate-700">{kpis.statusCounts['试车中']}</strong></span>
           </div>
         </div>
 
         {/* KPI 3: 平均修复时间 (MTTR) */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div className="rounded-2xl surface-card surface-card-hover p-5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-500 to-cyan-400" />
           <div className="flex items-start justify-between">
             <div>
-              <div className="text-xs font-medium text-slate-500">
+              <div className="text-xs font-semibold text-slate-500">
                 平均修复时间 (MTTR)
               </div>
-              <div className="flex items-baseline gap-1 mt-1.5">
+              <div className="flex items-baseline gap-1 mt-2">
                 <span
                   data-testid="kpi-avg-repair-hours"
-                  className="text-3xl font-bold font-mono text-sky-700"
+                  className="text-3xl font-extrabold font-mono text-sky-700 tracking-tight"
                 >
                   {kpis.avgRepairHours.toFixed(1)}
                 </span>
-                <span className="text-sm text-slate-500 font-medium">小时</span>
+                <span className="text-sm text-slate-500 font-semibold">小时</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-100 to-cyan-50 text-sky-600 border border-sky-200/60 flex items-center justify-center">
               <Clock className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>统计样本：{kpis.repairHoursSampleCount} 单已验收工单</span>
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>样本：{kpis.repairHoursSampleCount} 单已验收</span>
             {kpis.totalRollbacks > 0 && (
-              <span className="text-rose-600 inline-flex items-center gap-0.5">
+              <span className="text-rose-600 font-semibold inline-flex items-center gap-0.5">
                 <RotateCcw className="w-3 h-3" />
                 回退 {kpis.totalRollbacks} 次
               </span>
@@ -609,27 +642,28 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {/* KPI 4: 客户满意度 */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div className="rounded-2xl surface-card surface-card-hover p-5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
           <div className="flex items-start justify-between">
             <div>
-              <div className="text-xs font-medium text-slate-500">
+              <div className="text-xs font-semibold text-slate-500">
                 客户满意度评分
               </div>
-              <div className="flex items-baseline gap-1.5 mt-1.5">
+              <div className="flex items-baseline gap-1.5 mt-2">
                 <span
                   data-testid="kpi-avg-satisfaction"
-                  className="text-3xl font-bold font-mono text-emerald-600"
+                  className="text-3xl font-extrabold font-mono text-emerald-600 tracking-tight"
                 >
                   {kpis.avgSatisfaction.toFixed(1)}
                 </span>
                 <span className="text-sm text-slate-400 font-medium">/ 5.0</span>
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-50 text-emerald-600 border border-emerald-200/60 flex items-center justify-center">
               <Star className="w-5 h-5 fill-emerald-500" />
             </div>
           </div>
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
             <span>
               满意率(≥4星)：
               <strong className="text-emerald-700">
@@ -643,7 +677,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* 图表第一行：工单状态流转分布 + 故障等级占比 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <div className="lg:col-span-7 rounded-2xl surface-card p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-800">
@@ -688,7 +722,7 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <div className="lg:col-span-5 rounded-2xl surface-card p-5">
           <div className="mb-4">
             <h3 className="text-sm font-bold text-slate-800">
               工单故障等级分布占比
@@ -739,7 +773,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* 第二行：三型机故障对比 + 维修人员负荷绩效 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <div className="lg:col-span-6 rounded-2xl surface-card p-5">
           <div className="mb-4">
             <h3 className="text-sm font-bold text-slate-800">
               三型船用柴油机维修工单对比
@@ -780,7 +814,7 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-6 bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <div className="lg:col-span-6 rounded-2xl surface-card p-5">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
               <Users className="w-4 h-4 text-navy-700" />
@@ -832,7 +866,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* 待办跟踪列表 */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="rounded-2xl surface-card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
             <ClipboardCheck className="w-4 h-4 text-amber-600" />

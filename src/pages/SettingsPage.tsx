@@ -71,6 +71,7 @@ const MENU_NAMES: Record<string, string> = {
   workorders: '工单管理',
   equipment: '设备管理',
   faults: '故障管理',
+  practice: '维修练习',
   data_io: '数据导入导出',
   settings: '系统设置',
 };
@@ -181,13 +182,15 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <Settings className="w-5 h-5 text-navy-700" />
+      <div className="rounded-2xl surface-card p-4 sm:p-5">
+        <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5 tracking-tight">
+          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-navy-800 to-sky-700 text-white flex items-center justify-center shadow-sm">
+            <Settings className="w-4 h-4" />
+          </span>
           系统设置与运维管理中心
         </h2>
         <p className="text-xs text-slate-500 mt-1">
-          支持用户切换与角色权限矩阵管理、故障字典维护、本地/文件双模式系统备份恢复及演示数据清空重置
+          支持 SQLite 数据库表检视、用户切换与角色权限矩阵管理、故障字典维护、本地/文件双模式系统备份恢复及演示数据清空重置
         </p>
       </div>
 

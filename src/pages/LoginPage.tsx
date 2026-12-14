@@ -56,116 +56,123 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-steel-50">
-      {/* 左侧海工深海蓝品牌视觉面板 */}
-      <div className="lg:w-[52%] xl:w-[55%] bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden">
-        {/* 背景精密网格装饰 */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, #93c5fd 1px, transparent 1px), linear-gradient(to bottom, #93c5fd 1px, transparent 1px)',
-            backgroundSize: '36px 36px',
-          }}
-        />
-        <div className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-sky-500/15 blur-3xl" />
+    <div className="min-h-screen flex flex-col lg:flex-row marine-canvas">
+      {/* 左侧海工深海蓝数字驾驶舱品牌面板 */}
+      <div className="lg:w-[52%] xl:w-[56%] bg-gradient-to-br from-[#040c1a] via-[#0a1b36] to-[#0f2b52] text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden">
+        {/* 精密海工网格 + 柔和海洋极光光晕 */}
+        <div className="pointer-events-none absolute inset-0 marine-hero-grid opacity-95" />
+        <div className="pointer-events-none absolute -top-28 -left-24 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 -right-24 w-[420px] h-[420px] rounded-full bg-sky-500/20 blur-3xl" />
 
         {/* 顶部品牌 */}
         <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/35 flex items-center justify-center text-sky-300 shadow-lg">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400/30 to-cyan-500/10 border border-sky-300/40 flex items-center justify-center text-sky-200 shadow-lg shadow-sky-950/50 backdrop-blur-sm">
               <Anchor className="w-6 h-6" />
             </div>
             <div>
-              <div className="text-lg font-bold tracking-tight">
+              <div className="text-lg font-bold tracking-tight flex items-center gap-2">
                 船用柴油机维修工单管理系统
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-sky-400/20 text-sky-200 border border-sky-300/30">
+                  v2.3
+                </span>
               </div>
-              <div className="text-xs font-mono text-sky-300">
-                MARINE DIESEL WORK ORDER MANAGEMENT · v2.1
+              <div className="text-[11px] font-mono text-sky-300/90 tracking-wide mt-0.5">
+                MARINE DIESEL SMART MAINTENANCE &amp; TRAINING SUITE
               </div>
             </div>
           </div>
         </div>
 
         {/* 中部核心介绍 */}
-        <div className="relative z-10 my-10 space-y-6 max-w-xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs text-sky-200">
+        <div className="relative z-10 my-9 space-y-6 max-w-xl">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-sky-300/25 text-xs text-sky-100 backdrop-blur-md shadow-sm">
             <span
               className={`w-2 h-2 rounded-full ${
                 dbStatus.mode === 'sqlite'
-                  ? 'bg-emerald-400 animate-pulse'
-                  : 'bg-sky-400'
+                  ? 'bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]'
+                  : 'bg-sky-400 shadow-[0_0_8px_#38bdf8]'
               }`}
             />
             {dbStatus.mode === 'sqlite'
-              ? 'SQLite 关系型数据库实时认证在线（scrypt 哈希 + Token 会话）'
-              : '离线安全认证模式就绪（支持免环境双击运行）'}
+              ? 'SQLite 关系型数据库实时在线（SSE 实时推送 + scrypt 认证）'
+              : '离线安全认证模式就绪（支持免环境双击运行与跨页同步）'}
           </div>
 
-          <h1 className="text-3xl lg:text-4xl font-bold leading-tight tracking-tight">
+          <h1 className="text-3xl lg:text-[40px] font-extrabold leading-[1.18] tracking-tight">
             面向远洋船舶主力柴油机的
-            <span className="text-sky-300 block mt-1">
-              全生命周期维修调度与验收平台
+            <span className="bg-gradient-to-r from-sky-300 via-cyan-200 to-teal-200 bg-clip-text text-transparent block mt-1.5">
+              全生命周期智维调度与实训平台
             </span>
           </h1>
 
-          <p className="text-sm text-slate-300 leading-relaxed">
-            完整覆盖三型主力船用柴油机三级结构台账、108 项四级联动标准故障诊断、15 项核心备件库存预警、按资质等级自动过滤派工、五态确定性状态机防跳步与 RBAC 三级角色权限隔离。
+          <p className="text-sm text-slate-300/95 leading-relaxed">
+            集成三型主力船用柴油机三级台账、108 项四级联动故障知识库、按资质自动派工、每事件动态 SVG 流程图、跨端秒级派工推送与 5 本权威教材在线练习考核系统。
           </p>
 
-          {/* 三型在管主机标签 */}
-          <div className="flex flex-wrap gap-2">
+          {/* 三型在管主机高质感卡片条 */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {[
-              'MAN B&W 6G60ME-C9.2 · 11850 kW',
-              'Wärtsilä 6L46F · 7200 kW',
-              'MTU 20V 4000 M93L · 4300 kW',
+              { name: 'MAN B&W 6G60ME', power: '11,850 kW', tag: '低速电控二冲程' },
+              { name: 'Wärtsilä 6L46F', power: '7,200 kW', tag: '中速四冲程' },
+              { name: 'MTU 20V 4000', power: '4,300 kW', tag: '高速共轨顺序增压' },
             ].map((eng) => (
-              <span
-                key={eng}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/10 text-xs font-mono text-sky-100"
+              <div
+                key={eng.name}
+                className="rounded-xl bg-white/[0.07] hover:bg-white/[0.11] transition border border-white/15 px-3 py-2.5 backdrop-blur-sm"
               >
-                <Cpu className="w-3.5 h-3.5 text-sky-300" />
-                {eng}
-              </span>
+                <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-sky-200">
+                  <Cpu className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <span className="truncate">{eng.name}</span>
+                </div>
+                <div className="text-xs font-mono font-semibold text-white mt-1">
+                  {eng.power}
+                </div>
+                <div className="text-[10px] text-slate-300/80 mt-0.5">
+                  {eng.tag}
+                </div>
+              </div>
             ))}
           </div>
 
-          {/* 4 项工程特性 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          {/* 4 项工程特性玻璃卡片 */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             {[
               {
                 icon: ShieldCheck,
-                title: '三类角色 RBAC 权限隔离',
-                desc: '管理员 / 维修主管 / 维修人员菜单与操作按钮严密控权',
+                title: '三类角色 RBAC 严密控权',
+                desc: '管理员 / 维修主管 / 维修人员多页独立会话与菜单隔离',
               },
               {
                 icon: Wrench,
-                title: '按资质等级自动派工过滤',
-                desc: '高级/中级/初级故障自动匹配合资格工程师，拦截越级派单',
+                title: '实时派工推送与专属流程图',
+                desc: '派工秒级推送「属于我」提醒，每单自带决策与 SOP 流程图',
               },
               {
                 icon: Database,
-                title: 'SQLite 关系数据库持久存储',
-                desc: '11 张关系表事务读写，登录会话与工单审计日志全留痕',
+                title: 'SQLite 持久存储 + 离线双模',
+                desc: '12 张关系表 ACID 事务存储，同时兼容免环境单文件双击运行',
               },
               {
                 icon: CheckCircle2,
-                title: '五态状态机与试车回退',
-                desc: '待派单→已派单→维修中→试车中→已验收，非法跳步自动拦截',
+                title: '权威教材精讲与在线刷题考核',
+                desc: '内置 5 本航海教材与原厂手册 36 题，支持模拟机考与错题本',
               },
             ].map((feat) => {
               const Icon = feat.icon;
               return (
                 <div
                   key={feat.title}
-                  className="rounded-xl bg-white/[0.06] border border-white/10 p-3.5 flex items-start gap-2.5"
+                  className="rounded-xl bg-white/[0.06] border border-white/10 hover:border-sky-400/30 transition p-3.5 flex items-start gap-3 backdrop-blur-sm"
                 >
-                  <Icon className="w-4 h-4 text-sky-300 shrink-0 mt-0.5" />
+                  <div className="w-8 h-8 rounded-lg bg-sky-400/15 border border-sky-300/20 flex items-center justify-center text-sky-300 shrink-0">
+                    <Icon className="w-4 h-4" />
+                  </div>
                   <div>
-                    <div className="text-xs font-semibold text-white">
+                    <div className="text-xs font-bold text-white">
                       {feat.title}
                     </div>
-                    <div className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                    <div className="text-[11px] text-slate-300/90 mt-0.5 leading-snug">
                       {feat.desc}
                     </div>
                   </div>
@@ -177,29 +184,30 @@ export const LoginPage: React.FC = () => {
 
         {/* 底部版权与架构标注 */}
         <div className="relative z-10 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
-          <span>MD-WOMS · 船用柴油机智能运维工单系统</span>
-          <span className="font-mono">
+          <span>MD-WOMS · 船用柴油机智能运维与技能培训平台</span>
+          <span className="font-mono text-sky-300/80">
             {dbStatus.mode === 'sqlite'
-              ? `SQLite DB · ${dbStatus.dbSizeKB ?? 0} KB`
+              ? `SQLite DB · ${dbStatus.dbSizeKB ?? 0} KB · SSE LIVE`
               : 'Standalone Local Auth Ready'}
           </span>
         </div>
       </div>
 
-      {/* 右侧洁净登录表单面板 */}
+      {/* 右侧洁净高质感登录表单面板 */}
       <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl p-7 sm:p-8 space-y-6">
+        <div className="w-full max-w-md space-y-6 animate-fade-up">
+          <div className="bg-white/95 backdrop-blur-xl rounded-3xl border border-slate-200/90 shadow-2xl shadow-navy-900/10 p-7 sm:p-8 space-y-6 relative overflow-hidden">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-800 via-sky-500 to-cyan-400" />
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200/80 px-3 py-1 rounded-full">
                 <Lock className="w-3.5 h-3.5" />
                 统一身份认证登录
               </div>
-              <h2 className="text-2xl font-bold text-slate-900 mt-3">
+              <h2 className="text-2xl font-extrabold text-slate-900 mt-3 tracking-tight">
                 欢迎登录运维工作台
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                请输入您的工号（如 <code className="font-mono text-navy-700">ST-02</code>）、姓名或快捷账号（<code className="font-mono text-navy-700">admin</code>）及密码
+                请输入您的工号（如 <code className="font-mono text-navy-700 bg-slate-100 px-1 py-0.5 rounded">ST-02</code>）、姓名或快捷账号（<code className="font-mono text-navy-700 bg-slate-100 px-1 py-0.5 rounded">admin</code>）及密码
               </p>
             </div>
 
@@ -290,7 +298,7 @@ export const LoginPage: React.FC = () => {
                 type="submit"
                 data-testid="login-submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 disabled:bg-slate-400 text-white text-sm font-semibold shadow-sm transition"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-navy-800 via-navy-700 to-sky-700 hover:from-navy-700 hover:to-sky-600 disabled:from-slate-400 disabled:to-slate-400 text-white text-sm font-bold shadow-lg shadow-navy-900/20 hover:shadow-xl hover:-translate-y-0.5 transition-all"
               >
                 {submitting ? '正在验证身份...' : '安全登录系统'}
               </button>

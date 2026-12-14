@@ -279,10 +279,12 @@ export const EquipmentPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl surface-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <FolderTree className="w-5 h-5 text-navy-700" />
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5 tracking-tight">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-navy-800 to-sky-700 text-white flex items-center justify-center shadow-sm">
+              <FolderTree className="w-4 h-4" />
+            </span>
             船用柴油机设备管理与三级结构台账
           </h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -294,9 +296,9 @@ export const EquipmentPage: React.FC = () => {
           disabled={!canManage}
           title={!canManage ? denyHint : '新增整机设备台账'}
           onClick={openCreateEngineModal}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition ${
             canManage
-              ? 'bg-navy-800 text-white hover:bg-navy-700 shadow-sm'
+              ? 'bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-md shadow-navy-900/15'
               : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
           }`}
         >
@@ -326,12 +328,13 @@ export const EquipmentPage: React.FC = () => {
                 setSelected({ type: 'engine', id: eng.id });
                 setExpandedEngines((prev) => new Set(prev).add(eng.id));
               }}
-              className={`cursor-pointer rounded-xl border bg-white p-4 transition shadow-sm hover:shadow-md ${
+              className={`cursor-pointer rounded-2xl surface-card surface-card-hover p-4 relative overflow-hidden ${
                 isSelectedEngine
-                  ? 'border-navy-600 ring-2 ring-navy-600/15'
-                  : 'border-slate-200 hover:border-slate-300'
+                  ? 'border-sky-500 ring-2 ring-sky-500/20'
+                  : ''
               }`}
             >
+              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-800 via-sky-500 to-cyan-400" />
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">

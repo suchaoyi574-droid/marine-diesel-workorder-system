@@ -35,6 +35,15 @@ const STATUS_OPTIONS: Array<'ALL' | WorkOrderStatus> = [
   '已验收',
 ];
 
+const STATUS_TILE_ACCENTS: Record<'ALL' | WorkOrderStatus, string> = {
+  ALL: 'from-navy-800 to-sky-600',
+  待派单: 'from-amber-500 to-orange-400',
+  已派单: 'from-sky-500 to-cyan-400',
+  维修中: 'from-indigo-600 to-blue-500',
+  试车中: 'from-purple-600 to-fuchsia-500',
+  已验收: 'from-emerald-500 to-teal-400',
+};
+
 export const WorkOrdersPage: React.FC = () => {
   const {
     state,
@@ -214,20 +223,22 @@ export const WorkOrdersPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl surface-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-navy-700" />
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2 tracking-tight">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-navy-800 to-sky-700 text-white flex items-center justify-center shadow-sm">
+              <ClipboardList className="w-4 h-4" />
+            </span>
             维修工单管理与全流程流转中心
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            覆盖10字段建档、按故障等级自动过滤派工、五态状态机流转、试车不通过回退与非法跳步拦截
+            覆盖10字段建档、按故障等级自动过滤派工、五态状态机流转、每单专属 SVG 流程图与非法跳步拦截
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowCreateModal(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-navy-800 text-white hover:bg-navy-700 shadow-sm"
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-md shadow-navy-900/15 hover:-translate-y-0.5 transition-all"
         >
           <Plus className="w-4 h-4" />
           新增维修工单
@@ -329,7 +340,7 @@ export const WorkOrdersPage: React.FC = () => {
       </div>
 
       {/* 状态快捷筛选与同源统计条（与数据看板严格一致） */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {STATUS_OPTIONS.map((st) => {
           const count =
             st === 'ALL' ? kpis.totalOrders : kpis.statusCounts[st];
@@ -342,25 +353,28 @@ export const WorkOrdersPage: React.FC = () => {
                 setStatusFilter(st);
                 setWorkOrderStatusPreset(st);
               }}
-              className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+              className={`relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition-all ${
                 active
-                  ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                  ? 'bg-gradient-to-br from-navy-900 to-navy-800 text-white border-navy-800 shadow-lg shadow-navy-900/15 -translate-y-0.5'
+                  : 'surface-card surface-card-hover text-slate-700'
               }`}
             >
+              <span
+                className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${STATUS_TILE_ACCENTS[st]}`}
+              />
               <div
-                className={`text-xs ${active ? 'text-sky-200' : 'text-slate-500'}`}
+                className={`text-xs font-medium ${active ? 'text-sky-200' : 'text-slate-500'}`}
               >
                 {st === 'ALL' ? '全部工单' : st}
               </div>
-              <div className="text-xl font-bold font-mono mt-0.5">{count}</div>
+              <div className="text-2xl font-extrabold font-mono mt-1">{count}</div>
             </button>
           );
         })}
       </div>
 
       {/* 多维度条件筛选与关键词模糊搜索栏 */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-3.5 flex flex-wrap items-center gap-3 text-xs">
+      <div className="rounded-2xl surface-card p-3.5 flex flex-wrap items-center gap-3 text-xs">
         <div className="flex items-center gap-1.5 text-slate-500 font-medium">
           <Filter className="w-3.5 h-3.5" />
           筛选条件：
@@ -445,7 +459,7 @@ export const WorkOrdersPage: React.FC = () => {
       </div>
 
       {/* 工单主列表 */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="rounded-2xl surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">

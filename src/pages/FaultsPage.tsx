@@ -189,10 +189,12 @@ export const FaultsPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* 页头 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl surface-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <BookOpenCheck className="w-5 h-5 text-navy-700" />
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5 tracking-tight">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-navy-800 to-sky-700 text-white flex items-center justify-center shadow-sm">
+              <BookOpenCheck className="w-4 h-4" />
+            </span>
             船用柴油机故障管理与四级联动诊断库
           </h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -204,9 +206,9 @@ export const FaultsPage: React.FC = () => {
           disabled={!canManageFaults}
           title={!canManageFaults ? denyHint : '新增标准故障条目'}
           onClick={() => setShowAddModal(true)}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition ${
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition ${
             canManageFaults
-              ? 'bg-navy-800 text-white hover:bg-navy-700 shadow-sm'
+              ? 'bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-md shadow-navy-900/15'
               : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
           }`}
         >

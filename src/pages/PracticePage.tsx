@@ -55,6 +55,37 @@ const QUESTION_TYPE_CLASSES: Record<QuestionType, string> = {
   boolean: 'bg-teal-50 text-teal-800 border-teal-200',
 };
 
+const BOOK_SPINE_STYLES: Record<
+  string,
+  { bar: string; badge: string; tint: string }
+> = {
+  'TB-01': {
+    bar: 'from-sky-500 to-cyan-400',
+    badge: 'bg-sky-600 text-white',
+    tint: 'bg-sky-50/45',
+  },
+  'TB-02': {
+    bar: 'from-emerald-500 to-teal-400',
+    badge: 'bg-emerald-600 text-white',
+    tint: 'bg-emerald-50/40',
+  },
+  'TB-03': {
+    bar: 'from-indigo-600 to-blue-500',
+    badge: 'bg-indigo-600 text-white',
+    tint: 'bg-indigo-50/40',
+  },
+  'TB-04': {
+    bar: 'from-amber-500 to-orange-400',
+    badge: 'bg-amber-600 text-white',
+    tint: 'bg-amber-50/40',
+  },
+  'TB-05': {
+    bar: 'from-cyan-600 to-teal-500',
+    badge: 'bg-cyan-700 text-white',
+    tint: 'bg-cyan-50/40',
+  },
+};
+
 function formatDuration(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -341,10 +372,12 @@ export const PracticePage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* 顶部标题区 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl surface-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-navy-700" />
+          <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5 tracking-tight">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-navy-800 to-sky-600 text-white flex items-center justify-center shadow-sm">
+              <GraduationCap className="w-4 h-4" />
+            </span>
             船用柴油机维修教材精讲与在线练习中心
           </h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -352,7 +385,7 @@ export const PracticePage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <span className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 shadow-sm">
+          <span className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600">
             当前学员：<strong className="text-navy-900">{currentUser.name}</strong>（
             {currentUser.skillLevel}资质）
           </span>
@@ -360,7 +393,7 @@ export const PracticePage: React.FC = () => {
             <button
               type="button"
               onClick={handleResetAllPractice}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 transition"
               title="清空本人刷题与错题记录"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -371,15 +404,18 @@ export const PracticePage: React.FC = () => {
       </div>
 
       {/* 4 项个人练习统计 KPI 卡片 */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="rounded-2xl surface-card surface-card-hover p-4 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-800 to-sky-500" />
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>累计刷题进度</span>
-            <BookOpen className="w-4 h-4 text-sky-600" />
+            <span className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+              <BookOpen className="w-4 h-4" />
+            </span>
           </div>
           <div
             data-testid="practice-stat-answered"
-            className="text-2xl font-bold font-mono text-navy-900 mt-1.5"
+            className="text-2xl font-extrabold font-mono text-navy-900 mt-1.5"
           >
             {stats.answeredCount}
             <span className="text-sm font-normal text-slate-400">
@@ -387,9 +423,9 @@ export const PracticePage: React.FC = () => {
               / {stats.totalQuestions} 题
             </span>
           </div>
-          <div className="mt-2 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div className="mt-2.5 h-2 rounded-full bg-slate-100 overflow-hidden">
             <div
-              className="h-full bg-sky-600 rounded-full transition-all"
+              className="h-full bg-gradient-to-r from-sky-600 to-cyan-400 rounded-full transition-all"
               style={{
                 width: `${Math.round((stats.answeredCount / stats.totalQuestions) * 100)}%`,
               }}
@@ -397,14 +433,17 @@ export const PracticePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="rounded-2xl surface-card surface-card-hover p-4 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>个人综合正确率</span>
-            <Target className="w-4 h-4 text-emerald-600" />
+            <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <Target className="w-4 h-4" />
+            </span>
           </div>
           <div
             data-testid="practice-stat-accuracy"
-            className="text-2xl font-bold font-mono text-emerald-600 mt-1.5"
+            className="text-2xl font-extrabold font-mono text-emerald-600 mt-1.5"
           >
             {stats.accuracyPercent}%
           </div>
@@ -415,35 +454,41 @@ export const PracticePage: React.FC = () => {
 
         <div
           onClick={() => setActiveTab('wrongbook')}
-          className="cursor-pointer bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-rose-300 transition"
+          className="cursor-pointer rounded-2xl surface-card surface-card-hover p-4 relative overflow-hidden"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 to-pink-400" />
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>个人错题本</span>
-            <XCircle className="w-4 h-4 text-rose-500" />
+            <span className="w-8 h-8 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center">
+              <XCircle className="w-4 h-4" />
+            </span>
           </div>
           <div
             data-testid="practice-stat-wrong"
-            className="text-2xl font-bold font-mono text-rose-600 mt-1.5"
+            className="text-2xl font-extrabold font-mono text-rose-600 mt-1.5"
           >
             {stats.wrongCount}
             <span className="text-sm font-normal text-slate-400"> 题待攻克</span>
           </div>
-          <div className="text-[11px] text-rose-600 mt-1">
+          <div className="text-[11px] text-rose-600 font-medium mt-1">
             点击查看错题解析与重做 →
           </div>
         </div>
 
         <div
           onClick={() => setActiveTab('exam')}
-          className="cursor-pointer bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-amber-300 transition"
+          className="cursor-pointer rounded-2xl surface-card surface-card-hover p-4 relative overflow-hidden"
         >
-          <div className="flex items-center justify-between text-xs text-slate-500">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400" />
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
             <span>模拟考最高分</span>
-            <Award className="w-4 h-4 text-amber-500" />
+            <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center">
+              <Award className="w-4 h-4" />
+            </span>
           </div>
           <div
             data-testid="practice-stat-best-score"
-            className="text-2xl font-bold font-mono text-amber-600 mt-1.5"
+            className="text-2xl font-extrabold font-mono text-amber-600 mt-1.5"
           >
             {stats.bestExamScore !== null ? `${stats.bestExamScore} 分` : '--'}
           </div>
@@ -531,9 +576,10 @@ export const PracticePage: React.FC = () => {
       {/* ==================== TAB 1：权威教材精讲与目录 ==================== */}
       {activeTab === 'books' && (
         <div className="space-y-4">
-          <div className="rounded-xl bg-gradient-to-r from-navy-900 to-sky-900 text-white p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-            <div className="space-y-1">
-              <div className="text-sm font-bold flex items-center gap-1.5">
+          <div className="rounded-2xl bg-gradient-to-r from-[#061327] via-[#0c2345] to-[#113663] text-white p-5 flex flex-wrap items-center justify-between gap-3 shadow-lg shadow-navy-900/15 relative overflow-hidden">
+            <div className="pointer-events-none absolute inset-0 marine-hero-grid opacity-80" />
+            <div className="relative z-10 space-y-1">
+              <div className="text-sm font-extrabold flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-300" />
                 先学教材重点，再刷配套习题，最后参加模拟考核
               </div>
@@ -544,7 +590,7 @@ export const PracticePage: React.FC = () => {
             <button
               type="button"
               onClick={() => launchExam('comprehensive')}
-              className="px-4 py-2 rounded-lg bg-amber-400 text-navy-950 font-bold text-xs hover:bg-amber-300 shadow-sm whitespace-nowrap"
+              className="relative z-10 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 text-navy-950 font-extrabold text-xs hover:from-amber-300 hover:to-yellow-200 shadow-lg transition hover:-translate-y-0.5 whitespace-nowrap"
             >
               立即开始 10 题综合模拟考 →
             </button>
@@ -556,17 +602,19 @@ export const PracticePage: React.FC = () => {
                 (s) => s.textbookId === book.id
               )!;
               const isOpen = expandedBookIds.includes(book.id);
+              const spine = BOOK_SPINE_STYLES[book.id] || BOOK_SPINE_STYLES['TB-01'];
 
               return (
                 <div
                   key={book.id}
                   data-testid={`textbook-card-${book.id}`}
-                  className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+                  className="rounded-2xl surface-card surface-card-hover overflow-hidden relative"
                 >
-                  <div className="p-4 sm:p-5 flex flex-wrap items-start justify-between gap-4">
+                  <div className={`absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b ${spine.bar}`} />
+                  <div className="p-4 pl-6 sm:p-5 sm:pl-6 flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-2 flex-1 min-w-[260px]">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-navy-800 text-white text-[11px] font-bold">
+                        <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold shadow-xs ${spine.badge}`}>
                           {book.code}
                         </span>
                         <h3 className="text-base font-bold text-navy-900">
@@ -647,7 +695,7 @@ export const PracticePage: React.FC = () => {
 
                   {/* 章节知识点精讲卡片 */}
                   {isOpen && (
-                    <div className="px-5 py-4 bg-sky-50/40 border-t border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className={`px-6 py-4 ${spine.tint} border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-3 gap-3`}>
                       {book.keyPoints.map((kp) => (
                         <div
                           key={kp.title}
@@ -786,7 +834,7 @@ export const PracticePage: React.FC = () => {
               {/* 左侧：做题主区域 */}
               <div
                 data-testid="practice-question-card"
-                className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+                className="lg:col-span-8 rounded-2xl surface-card overflow-hidden"
               >
                 {/* 题目元信息条 */}
                 <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -1012,7 +1060,7 @@ export const PracticePage: React.FC = () => {
 
               {/* 右侧：交互式答题卡 & 教材参考信息 */}
               <div className="lg:col-span-4 space-y-4">
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
+                <div className="rounded-2xl surface-card p-4 space-y-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800">交互式答题卡</span>
                     <span className="text-[11px] text-slate-400">

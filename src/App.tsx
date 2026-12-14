@@ -15,7 +15,6 @@ import {
   Plus,
   Settings,
   UserCheck,
-  UserCircle2,
   X,
 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
@@ -167,9 +166,9 @@ const AppShell: React.FC = () => {
   };
 
   const renderNavLinks = () => (
-    <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="主导航菜单">
-      <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-        核心功能模块（已按角色权限过滤）
+    <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto" aria-label="主导航菜单">
+      <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400/80">
+        核心功能模块
       </div>
       {visibleNavItems.map((item) => {
         const Icon = item.icon;
@@ -183,20 +182,31 @@ const AppShell: React.FC = () => {
               setActiveMenu(item.key);
               setMobileNavOpen(false);
             }}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition ${
+            className={`group relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all ${
               active
-                ? 'bg-sky-600 text-white shadow-sm'
-                : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                ? 'bg-gradient-to-r from-sky-500/25 via-sky-500/15 to-cyan-500/5 text-white border border-sky-400/35 shadow-md shadow-sky-950/30'
+                : 'text-slate-300/90 border border-transparent hover:bg-white/[0.06] hover:text-white'
             }`}
           >
-            <Icon className="w-4 h-4 shrink-0" />
+            {active && (
+              <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-gradient-to-b from-cyan-300 to-sky-500 shadow-[0_0_8px_#38bdf8]" />
+            )}
+            <div
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition ${
+                active
+                  ? 'bg-sky-500/30 text-cyan-200 ring-1 ring-sky-300/40'
+                  : 'bg-white/[0.05] text-slate-400 group-hover:bg-white/[0.1] group-hover:text-sky-200'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+            </div>
             <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium leading-tight">
+              <div className="text-[13px] font-semibold leading-tight tracking-tight">
                 {item.label}
               </div>
               <div
                 className={`text-[10px] truncate mt-0.5 ${
-                  active ? 'text-sky-100' : 'text-slate-400'
+                  active ? 'text-sky-200/90' : 'text-slate-400/90'
                 }`}
               >
                 {item.desc}
@@ -204,10 +214,10 @@ const AppShell: React.FC = () => {
             </div>
             {item.key === 'workorders' && kpis.pendingOrders > 0 && (
               <span
-                className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full ${
+                className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
                   active
-                    ? 'bg-white/20 text-white'
-                    : 'bg-amber-500/20 text-amber-300'
+                    ? 'bg-sky-400/30 text-white border border-sky-300/40'
+                    : 'bg-amber-500/20 text-amber-300 border border-amber-400/25'
                 }`}
               >
                 {kpis.pendingOrders}
@@ -220,40 +230,43 @@ const AppShell: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen flex bg-steel-50 text-slate-800">
-      {/* 桌面端深海蓝工业侧边栏（固定吸顶全高） */}
-      <aside className="hidden lg:flex lg:flex-col w-64 sticky top-0 h-screen bg-navy-900 text-white shrink-0 border-r border-navy-800">
-        <div className="px-5 py-4 border-b border-white/10 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300 shrink-0">
+    <div className="min-h-screen flex marine-canvas text-slate-800">
+      {/* 桌面端深海蓝渐变工业侧边栏（固定吸顶全高） */}
+      <aside className="hidden lg:flex lg:flex-col w-64 sticky top-0 h-screen bg-gradient-to-b from-[#061124] via-[#0b1c38] to-[#08152b] text-white shrink-0 border-r border-sky-950/60 shadow-xl relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-20 -left-16 w-52 h-52 rounded-full bg-sky-500/15 blur-3xl" />
+        <div className="relative z-10 px-4 py-4 border-b border-white/10 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400/30 to-cyan-500/10 border border-sky-300/35 flex items-center justify-center text-cyan-200 shrink-0 shadow-lg shadow-sky-950/50">
             <Anchor className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold tracking-tight leading-tight">
+            <div className="text-sm font-bold tracking-tight leading-tight text-white">
               船用柴油机工单系统
             </div>
-            <div className="text-[10px] text-sky-300 font-mono mt-0.5">
-              MD-WOMS · FINAL v2.1
+            <div className="text-[10px] text-cyan-300/90 font-mono mt-0.5 tracking-wide">
+              MD-WOMS · PRO v2.3
             </div>
           </div>
         </div>
 
-        {renderNavLinks()}
+        <div className="relative z-10 flex-1 flex flex-col min-h-0">
+          {renderNavLinks()}
+        </div>
 
         {/* 底部当前存储/数据库状态 */}
-        <div className="p-3.5 border-t border-white/10 bg-navy-950/60 space-y-1.5 text-[11px]">
-          <div className="flex items-center gap-2 text-slate-200">
+        <div className="relative z-10 m-3 rounded-xl p-3 border border-white/10 bg-white/[0.04] backdrop-blur-sm space-y-1.5 text-[11px]">
+          <div className="flex items-center gap-2 text-slate-100">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 dbStatus.mode === 'sqlite'
-                  ? 'bg-emerald-400 animate-pulse'
+                  ? 'bg-emerald-400 animate-pulse shadow-[0_0_8px_#34d399]'
                   : 'bg-sky-400'
               }`}
             />
             <HardDrive className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="truncate font-medium" data-testid="storage-mode-badge">
               {dbStatus.mode === 'sqlite'
-                ? 'SQLite 关系数据库已连接'
-                : '本地存储模式 · 刷新不丢失'}
+                ? 'SQLite 数据库已连接'
+                : '本地存储 · 离线可用'}
             </span>
           </div>
           {dbStatus.mode === 'sqlite' && (
@@ -295,8 +308,8 @@ const AppShell: React.FC = () => {
 
       {/* 主内容区域 */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* 顶部工具栏（含当前已认证用户信息、修改密码与安全登出） */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 h-16 flex items-center justify-between gap-3 shadow-sm">
+        {/* 顶部磨砂玻璃工具栏 */}
+        <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-6 h-16 flex items-center justify-between gap-3 shadow-[0_1px_12px_-4px_rgba(12,27,51,0.08)]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -435,18 +448,20 @@ const AppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => openQuickCreateWorkOrder()}
-              className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 shadow-sm whitespace-nowrap shrink-0"
+              className="hidden md:inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-sm hover:shadow transition whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
               快速建单
             </button>
 
-            {/* 当前已登录身份芯片（防越权：普通角色不可自行切换管理员） */}
+            {/* 当前已登录身份芯片（带渐变首字头像） */}
             <div
               data-testid="current-user-chip"
-              className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 whitespace-nowrap shrink-0"
+              className="flex items-center gap-2 bg-white/90 border border-slate-200/90 rounded-xl px-2.5 py-1 shadow-xs whitespace-nowrap shrink-0"
             >
-              <UserCircle2 className="w-4 h-4 text-navy-700 shrink-0" />
+              <span className="w-6 h-6 rounded-full bg-gradient-to-br from-navy-800 to-sky-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 shadow-sm">
+                {currentUser.name.slice(0, 1)}
+              </span>
               <div className="text-xs leading-tight whitespace-nowrap">
                 <span className="font-bold text-slate-800">
                   {currentUser.name}
@@ -488,7 +503,10 @@ const AppShell: React.FC = () => {
         </header>
 
         {/* 页面内容画布 */}
-        <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+        <main
+          key={activeMenu}
+          className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto animate-fade-up"
+        >
           {renderPage()}
         </main>
       </div>

@@ -306,9 +306,11 @@ export const DataIOPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <Database className="w-5 h-5 text-navy-700" />
+      <div className="rounded-2xl surface-card p-4 sm:p-5">
+        <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2.5 tracking-tight">
+          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-navy-800 to-sky-700 text-white flex items-center justify-center shadow-sm">
+            <Database className="w-4 h-4" />
+          </span>
           全量业务数据导入与导出中心（CSV / JSON）
         </h2>
         <p className="text-xs text-slate-500 mt-1">

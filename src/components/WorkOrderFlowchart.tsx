@@ -390,7 +390,7 @@ export const WorkOrderFlowchart: React.FC<WorkOrderFlowchartProps> = ({
   return (
     <div
       data-testid={`full-flowchart-${order.orderNo}`}
-      className="rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50/90 to-white p-4 space-y-4"
+      className="rounded-2xl surface-card bg-gradient-to-b from-slate-50/80 via-white to-white p-4 sm:p-5 space-y-4"
     >
       {/* 顶栏：事件标题、归属身份与总体进度 */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200/80">
