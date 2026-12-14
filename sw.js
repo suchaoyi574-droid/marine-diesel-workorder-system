@@ -1,12 +1,12 @@
 /* Auto-generated Marine Diesel WOMS Offline Service Worker */
-const CACHE_NAME = 'md-woms-offline-mxnieqwi';
+const CACHE_NAME = 'md-woms-offline-mxnikoet';
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./favicon.svg",
   "./assets/index-CfeS9eEr.css",
-  "./assets/index-DDf_wVtT.js",
+  "./assets/index-DSdfU0WH.js",
   "./assets/vendor-charts-DkcWTjEw.js",
   "./assets/vendor-core-SoR2nIEQ.js",
   "./assets/vendor-icons-CnIgqFN_.js"
