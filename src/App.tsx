@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Database,
   FolderTree,
+  GraduationCap,
   HardDrive,
   KeyRound,
   LogOut,
@@ -28,6 +29,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { WorkOrdersPage } from './pages/WorkOrdersPage';
 import { EquipmentPage } from './pages/EquipmentPage';
 import { FaultsPage } from './pages/FaultsPage';
+import { PracticePage } from './pages/PracticePage';
 import { DataIOPage } from './pages/DataIOPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -62,6 +64,12 @@ const NAV_ITEMS: NavItem[] = [
     label: '故障管理',
     desc: 'F2 四级联动与备件提示',
     icon: BookOpenCheck,
+  },
+  {
+    key: 'practice',
+    label: '维修练习',
+    desc: '5本权威教材与在线刷题',
+    icon: GraduationCap,
   },
   {
     key: 'data_io',
@@ -147,6 +155,8 @@ const AppShell: React.FC = () => {
         return <EquipmentPage />;
       case 'faults':
         return <FaultsPage />;
+      case 'practice':
+        return <PracticePage />;
       case 'data_io':
         return <DataIOPage />;
       case 'settings':
@@ -298,24 +308,24 @@ const AppShell: React.FC = () => {
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-navy-900 truncate">
+                <span className="text-sm font-bold text-navy-900 whitespace-nowrap">
                   {activeNavMeta?.label || '数据看板'}
                 </span>
-                <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">
+                <span className="hidden xl:inline-block text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap">
                   {activeNavMeta?.desc}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {/* 我的派单实时提醒铃铛（指派给当前用户的未闭环工单） */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 data-testid="btn-my-assigned-bell"
                 onClick={() => setShowMyInbox((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition whitespace-nowrap ${
                   newlyAssignedOrderIds.length > 0
                     ? 'bg-amber-50 border-amber-300 text-amber-800 ring-2 ring-amber-400/40 animate-pulse'
                     : myPendingAssignedOrders.length > 0
@@ -425,23 +435,23 @@ const AppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => openQuickCreateWorkOrder()}
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 shadow-sm"
+              className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 shadow-sm whitespace-nowrap shrink-0"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5 shrink-0" />
               快速建单
             </button>
 
             {/* 当前已登录身份芯片（防越权：普通角色不可自行切换管理员） */}
             <div
               data-testid="current-user-chip"
-              className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+              className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 whitespace-nowrap shrink-0"
             >
               <UserCircle2 className="w-4 h-4 text-navy-700 shrink-0" />
-              <div className="text-xs leading-tight">
+              <div className="text-xs leading-tight whitespace-nowrap">
                 <span className="font-bold text-slate-800">
                   {currentUser.name}
                 </span>
-                <span className="hidden md:inline text-slate-400 ml-1">
+                <span className="hidden lg:inline text-slate-400 ml-1">
                   ({currentUser.jobTitle})
                 </span>
               </div>
@@ -457,9 +467,9 @@ const AppShell: React.FC = () => {
               data-testid="btn-change-password"
               onClick={() => setShowChangePwd(true)}
               title="修改登录密码"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
-              <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+              <KeyRound className="w-3.5 h-3.5 text-slate-500 shrink-0" />
               <span className="hidden md:inline">改密</span>
             </button>
 
@@ -469,9 +479,9 @@ const AppShell: React.FC = () => {
               data-testid="btn-logout"
               onClick={() => void logout()}
               title="安全退出登录并切换账号"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100 whitespace-nowrap shrink-0"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               <span>退出/切换</span>
             </button>
           </div>

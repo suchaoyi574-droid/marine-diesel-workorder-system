@@ -11,6 +11,7 @@ export type MenuKey =
   | 'workorders'
   | 'equipment'
   | 'faults'
+  | 'practice'
   | 'data_io'
   | 'settings';
 

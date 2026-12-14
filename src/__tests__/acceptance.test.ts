@@ -48,6 +48,21 @@ import {
   getRelevantWorkOrdersForUser,
   parseTroubleshootingSteps,
 } from '../utils/flowchart';
+import {
+  PRACTICE_QUESTIONS,
+  PRACTICE_TEXTBOOKS,
+} from '../data/practiceBank';
+import {
+  buildExamPaper,
+  computePracticeStats,
+  createEmptyPracticeProgress,
+  gradePracticeAnswer,
+  loadUserPracticeProgress,
+  recordPracticeAttempt,
+  removeQuestionFromWrongBook,
+  saveUserPracticeProgress,
+  submitExamPaper,
+} from '../utils/practiceStorage';
 import type { WorkOrder, WorkOrderStatus } from '../types';
 
 function makeMemoryStorage() {
@@ -566,6 +581,97 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
       });
       expect(accModel.progressPercent).toBe(100);
       expect(accModel.sopSteps.every((s) => s.state === 'done')).toBe(true);
+    });
+  });
+
+  // ================= 船用柴油机维修教材练习与在线考核系统 =================
+  describe('维修练习与考核中心：教材题库完整性、单/多/判断判分、模拟考与个人错题本隔离', () => {
+    it('应包含 5 本权威教材与 36 道章节映射题库，且每道题的正确答案均合法有效、全角色可访问', () => {
+      expect(PRACTICE_TEXTBOOKS).toHaveLength(5);
+      expect(PRACTICE_QUESTIONS).toHaveLength(36);
+
+      const bookIds = new Set(PRACTICE_TEXTBOOKS.map((b) => b.id));
+      for (const q of PRACTICE_QUESTIONS) {
+        expect(bookIds.has(q.textbookId)).toBe(true);
+        const optKeys = new Set(q.options.map((o) => o.key));
+        expect(q.correctKeys.length).toBeGreaterThan(0);
+        for (const ck of q.correctKeys) {
+          expect(optKeys.has(ck)).toBe(true);
+        }
+        expect(q.explanation.length).toBeGreaterThan(10);
+      }
+
+      for (const staff of SEED_PERSONNEL.slice(0, 5)) {
+        expect(canAccessMenu(staff, 'practice')).toBe(true);
+      }
+    });
+
+    it('应支持单选/多选/判断精准判分、自动收录与移出错题本、模拟交卷评分及分用户本地持久化', () => {
+      const singleQ = PRACTICE_QUESTIONS.find((q) => q.type === 'single')!;
+      const multiQ = PRACTICE_QUESTIONS.find((q) => q.type === 'multiple')!;
+      const boolQ = PRACTICE_QUESTIONS.find((q) => q.type === 'boolean')!;
+
+      expect(gradePracticeAnswer(singleQ, singleQ.correctKeys)).toBe(true);
+      expect(gradePracticeAnswer(singleQ, ['Z'])).toBe(false);
+      // 多选顺序无关但必须全选对
+      expect(
+        gradePracticeAnswer(multiQ, [...multiQ.correctKeys].reverse())
+      ).toBe(true);
+      expect(gradePracticeAnswer(multiQ, [multiQ.correctKeys[0]])).toBe(false);
+      expect(gradePracticeAnswer(boolQ, boolQ.correctKeys)).toBe(true);
+
+      let p1 = createEmptyPracticeProgress('ST-11');
+      // 答对一题
+      const r1 = recordPracticeAttempt(p1, singleQ, singleQ.correctKeys);
+      expect(r1.isCorrect).toBe(true);
+      p1 = r1.next;
+      expect(p1.wrongIds).toHaveLength(0);
+
+      // 答错一题自动进入错题本
+      const r2 = recordPracticeAttempt(p1, multiQ, ['D']);
+      expect(r2.isCorrect).toBe(false);
+      p1 = r2.next;
+      expect(p1.wrongIds).toContain(multiQ.id);
+
+      // 手动移出错题本
+      p1 = removeQuestionFromWrongBook(p1, multiQ.id);
+      expect(p1.wrongIds).not.toContain(multiQ.id);
+
+      // 模拟交卷评分
+      const paper = buildExamPaper(PRACTICE_QUESTIONS, {
+        textbookId: 'TB-01',
+        count: 5,
+      });
+      expect(paper).toHaveLength(5);
+      const ansMap: Record<string, string[]> = {};
+      paper.forEach((q, idx) => {
+        ansMap[q.id] = idx < 4 ? q.correctKeys : ['WRONG'];
+      });
+      const examRes = submitExamPaper({
+        progress: p1,
+        paperQuestions: paper,
+        answersMap: ansMap,
+        scopeLabel: '《船舶柴油机》单元测试',
+        durationSeconds: 95,
+      });
+      expect(examRes.summary.score).toBe(80);
+      expect(examRes.summary.passed).toBe(true);
+      expect(examRes.summary.correctCount).toBe(4);
+      expect(examRes.next.wrongIds).toContain(paper[4].id);
+
+      // 分用户本地持久化隔离
+      expect(saveUserPracticeProgress(examRes.next)).toBe(true);
+      const reloadedP1 = loadUserPracticeProgress('ST-11');
+      const statsP1 = computePracticeStats(
+        reloadedP1,
+        PRACTICE_TEXTBOOKS,
+        PRACTICE_QUESTIONS
+      );
+      expect(statsP1.bestExamScore).toBe(80);
+      expect(statsP1.examCount).toBe(1);
+
+      const p2 = loadUserPracticeProgress('ST-10');
+      expect(Object.keys(p2.attempts)).toHaveLength(0);
     });
   });
 });
