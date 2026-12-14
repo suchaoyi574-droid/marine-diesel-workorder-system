@@ -37,6 +37,8 @@ import {
 } from '../utils/stateMachine';
 import {
   canAccessMenu,
+  canUserViewWorkOrder,
+  filterVisibleWorkOrders,
   getPermissionDenyReason,
   hasPermission,
 } from '../utils/rbac';
@@ -182,6 +184,7 @@ interface AppContextValue {
   adminResetUserPassword: (targetUserId: string) => Promise<ActionResult>;
   togglePersonnelActive: (targetUserId: string) => ActionResult;
   currentUser: Personnel;
+  visibleWorkOrders: WorkOrder[];
   myAssignedOrders: WorkOrder[];
   myPendingAssignedOrders: WorkOrder[];
   newlyAssignedOrderIds: string[];
@@ -376,9 +379,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }, [state.personnel, state.currentUserId]);
 
+  const visibleWorkOrders = useMemo(
+    () => filterVisibleWorkOrders(state.workOrders, currentUser),
+    [state.workOrders, currentUser]
+  );
+
   const myAssignedOrders = useMemo(
-    () => state.workOrders.filter((w) => w.assigneeId === currentUser.id),
-    [state.workOrders, currentUser.id]
+    () => visibleWorkOrders.filter((w) => w.assigneeId === currentUser.id),
+    [visibleWorkOrders, currentUser.id]
   );
 
   const myPendingAssignedOrders = useMemo(
@@ -390,11 +398,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setNewlyAssignedOrderIds((prev) => prev.filter((id) => id !== orderId));
   }, []);
 
-  const openWorkOrderDirectly = useCallback((orderId: string) => {
-    setNewlyAssignedOrderIds((prev) => prev.filter((id) => id !== orderId));
-    setFocusedWorkOrderId(orderId);
-    setActiveMenuRaw('workorders');
-  }, []);
+  const openWorkOrderDirectly = useCallback(
+    (orderId: string) => {
+      const target = stateRef.current.workOrders.find((w) => w.id === orderId);
+      if (target && !canUserViewWorkOrder(target, currentUser)) {
+        return;
+      }
+      setNewlyAssignedOrderIds((prev) => prev.filter((id) => id !== orderId));
+      setFocusedWorkOrderId(orderId);
+      setActiveMenuRaw('workorders');
+    },
+    [currentUser]
+  );
 
   const clearFocusedWorkOrderId = useCallback(() => {
     setFocusedWorkOrderId(null);
@@ -2297,6 +2312,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     adminResetUserPassword,
     togglePersonnelActive,
     currentUser,
+    visibleWorkOrders,
     myAssignedOrders,
     myPendingAssignedOrders,
     newlyAssignedOrderIds,

@@ -34,7 +34,11 @@ import {
   getCylinderUnitOptions,
   getEligibleDispatchPersonnel,
 } from '../utils/stateMachine';
-import { getPermissionDenyReason, hasPermission } from '../utils/rbac';
+import {
+  canUserViewWorkOrder,
+  getPermissionDenyReason,
+  hasPermission,
+} from '../utils/rbac';
 
 interface Props {
   orderId: string | null;
@@ -162,7 +166,9 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order?.id, order?.status, currentUser.id]);
 
-  if (!orderId || !order) return null;
+  if (!orderId || !order || !canUserViewWorkOrder(order, currentUser)) {
+    return null;
+  }
 
   const engine = state.engines.find((e) => e.id === order.engineId);
   const system = state.systems.find((s) => s.id === order.systemId);

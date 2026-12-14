@@ -78,6 +78,7 @@ export const DashboardPage: React.FC = () => {
   const {
     state,
     currentUser,
+    visibleWorkOrders,
     myPendingAssignedOrders,
     newlyAssignedOrderIds,
     openWorkOrderDirectly,
@@ -86,20 +87,25 @@ export const DashboardPage: React.FC = () => {
     jumpToWorkOrdersView,
   } = useApp();
 
+  const isGlobalManager =
+    currentUser.role === 'admin' || currentUser.role === 'supervisor';
+
   const kpis = useMemo(
-    () => computeDashboardKPIs(state.workOrders),
-    [state.workOrders]
+    () => computeDashboardKPIs(visibleWorkOrders),
+    [visibleWorkOrders]
   );
 
   const engineData = useMemo(
-    () => computeEngineBreakdown(state.engines, state.workOrders),
-    [state.engines, state.workOrders]
+    () => computeEngineBreakdown(state.engines, visibleWorkOrders),
+    [state.engines, visibleWorkOrders]
   );
 
-  const techWorkload = useMemo(
-    () => computeTechnicianWorkload(state.personnel, state.workOrders),
-    [state.personnel, state.workOrders]
-  );
+  const techWorkload = useMemo(() => {
+    const scopeStaff = isGlobalManager
+      ? state.personnel
+      : state.personnel.filter((p) => p.id === currentUser.id);
+    return computeTechnicianWorkload(scopeStaff, visibleWorkOrders);
+  }, [state.personnel, visibleWorkOrders, isGlobalManager, currentUser.id]);
 
   const statusChartData = useMemo(
     () =>
@@ -124,7 +130,7 @@ export const DashboardPage: React.FC = () => {
 
   const urgentPendingOrders = useMemo(() => {
     const priorityRank = { 特急: 3, 紧急: 2, 一般: 1 } as const;
-    return state.workOrders
+    return visibleWorkOrders
       .filter((w) => w.status !== '已验收')
       .sort((a, b) => {
         const diff =
@@ -133,17 +139,17 @@ export const DashboardPage: React.FC = () => {
         return a.planCompleteTime.localeCompare(b.planCompleteTime);
       })
       .slice(0, 6);
-  }, [state.workOrders]);
+  }, [visibleWorkOrders]);
 
   // 与当前登录人对应的维修事件（指派给我 / 待我派工验收 / 我报修的 / 全部与我相关）
   const relevantOrders = useMemo(
     () =>
       getRelevantWorkOrdersForUser(
-        state.workOrders,
+        visibleWorkOrders,
         currentUser,
         newlyAssignedOrderIds
       ),
-    [state.workOrders, currentUser, newlyAssignedOrderIds]
+    [visibleWorkOrders, currentUser, newlyAssignedOrderIds]
   );
 
   const canApprove =
@@ -209,9 +215,9 @@ export const DashboardPage: React.FC = () => {
   const expandedOrder = useMemo(
     () =>
       expandedFlowOrderId
-        ? state.workOrders.find((w) => w.id === expandedFlowOrderId) || null
+        ? visibleWorkOrders.find((w) => w.id === expandedFlowOrderId) || null
         : null,
-    [state.workOrders, expandedFlowOrderId]
+    [visibleWorkOrders, expandedFlowOrderId]
   );
 
   const jumpToOrders = (status: 'ALL' | 'UNACCEPTED' | WorkOrderStatus) => {
@@ -236,10 +242,20 @@ export const DashboardPage: React.FC = () => {
               船用柴油机智能运维数据看板
             </h2>
             <p className="text-xs text-sky-100/80 max-w-2xl">
-              所有 KPI 指标与可视化图表均由底层业务台账同源实时计算 · 在管主机{' '}
-              <strong className="text-white">{state.engines.length}</strong> 台 · 二级部件{' '}
-              <strong className="text-white">{state.components.length}</strong> 个 · 标准故障库{' '}
-              <strong className="text-white">{state.faults.length}</strong> 条
+              {isGlobalManager ? (
+                <>
+                  全局运维调度视图 · 在管主机{' '}
+                  <strong className="text-white">{state.engines.length}</strong> 台 · 二级部件{' '}
+                  <strong className="text-white">{state.components.length}</strong> 个 · 标准故障库{' '}
+                  <strong className="text-white">{state.faults.length}</strong> 条
+                </>
+              ) : (
+                <>
+                  个人专属运维视图（数据权限隔离：仅统计与{' '}
+                  <strong className="text-white">{currentUser.name}</strong>{' '}
+                  相关的工单，不展示无关他人工单）
+                </>
+              )}
             </p>
           </div>
 
@@ -561,7 +577,9 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-start justify-between">
             <div>
               <div className="text-xs font-semibold text-slate-500">
-                当前在办工单（不含已验收）
+                {isGlobalManager
+                  ? '当前在办工单（不含已验收）'
+                  : '我的在办工单（不含已验收）'}
               </div>
               <div
                 data-testid="kpi-pending-orders"
@@ -595,7 +613,9 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-start justify-between">
             <div>
               <div className="text-xs font-semibold text-slate-500">
-                历史工单（已验收）
+                {isGlobalManager
+                  ? '历史工单（已验收）'
+                  : '我的历史工单（已验收）'}
               </div>
               <div
                 data-testid="kpi-history-orders"
@@ -777,7 +797,7 @@ export const DashboardPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => jumpToOrders('ALL')}
+              onClick={() => jumpToOrders('UNACCEPTED')}
               className="text-xs text-sky-700 hover:underline font-medium"
             >
               进入工单列表 →
@@ -935,7 +955,9 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
               <Users className="w-4 h-4 text-navy-700" />
-              维修团队资质负荷与完工绩效（{techWorkload.length} 人）
+              {isGlobalManager
+                ? `维修团队资质负荷与完工绩效（${techWorkload.length} 人）`
+                : `个人维修负荷与完工绩效（${currentUser.name}）`}
             </h3>
           </div>
           <div className="overflow-auto max-h-[268px] border border-slate-100 rounded-xl">
@@ -987,11 +1009,13 @@ export const DashboardPage: React.FC = () => {
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
             <ClipboardCheck className="w-4 h-4 text-amber-600" />
-            待处理工单实时跟踪（共 {kpis.pendingOrders} 单未闭环）
+            {isGlobalManager
+              ? `待处理工单实时跟踪（共 ${kpis.pendingOrders} 单未闭环）`
+              : `与我相关的待办实时跟踪（共 ${kpis.pendingOrders} 单未闭环）`}
           </h3>
           <button
             type="button"
-            onClick={() => jumpToOrders('ALL')}
+            onClick={() => jumpToOrders('UNACCEPTED')}
             className="text-xs text-sky-700 hover:underline font-medium"
           >
             前往工单中心处理 →

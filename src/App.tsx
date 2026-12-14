@@ -100,6 +100,7 @@ const AppShell: React.FC = () => {
     isAuthenticated,
     logout,
     currentUser,
+    visibleWorkOrders,
     myPendingAssignedOrders,
     newlyAssignedOrderIds,
     openWorkOrderDirectly,
@@ -150,8 +151,8 @@ const AppShell: React.FC = () => {
   );
 
   const kpis = useMemo(
-    () => computeDashboardKPIs(state.workOrders),
-    [state.workOrders]
+    () => computeDashboardKPIs(visibleWorkOrders),
+    [visibleWorkOrders]
   );
 
   const activeNavMeta = NAV_ITEMS.find((n) => n.key === activeMenu);

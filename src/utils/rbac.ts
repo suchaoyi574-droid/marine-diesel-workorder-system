@@ -1,4 +1,10 @@
-import type { MenuKey, PermissionKey, Personnel, UserRole } from '../types';
+import type {
+  MenuKey,
+  PermissionKey,
+  Personnel,
+  UserRole,
+  WorkOrder,
+} from '../types';
 
 export const ROLE_META: Record<
   UserRole,
@@ -93,4 +99,35 @@ export function getPermissionDenyReason(
 ): string {
   const permName = PERMISSION_LABELS[perm];
   return `权限不足：当前角色【${ROLE_META[user.role].label}】无权执行「${permName}」操作。`;
+}
+
+/**
+ * 工单数据级可见性隔离（RBAC 数据权限）：
+ * - 系统管理员（admin）与维修主管（supervisor）：承担全局调度、派工与试车验收职责，可查看全部工单
+ * - 维修人员（technician）：仅能查看与本人相关的工单（指派给自己的、本人报修的、或本人曾参与流转过的），
+ *   与本人无关的他人工单不可见、不计入其列表与看板总数
+ */
+export function canUserViewWorkOrder(
+  order: WorkOrder,
+  user: Personnel
+): boolean {
+  if (user.role === 'admin' || user.role === 'supervisor') {
+    return true;
+  }
+  if (order.assigneeId === user.id) return true;
+  if (order.createdByUserId && order.createdByUserId === user.id) return true;
+  if (order.logs?.[0]?.operatorId === user.id) return true;
+  if (order.reportedBy && order.reportedBy.includes(user.name)) return true;
+  if (order.logs?.some((log) => log.operatorId === user.id)) return true;
+  return false;
+}
+
+export function filterVisibleWorkOrders(
+  workOrders: WorkOrder[],
+  user: Personnel
+): WorkOrder[] {
+  if (user.role === 'admin' || user.role === 'supervisor') {
+    return workOrders;
+  }
+  return workOrders.filter((w) => canUserViewWorkOrder(w, user));
 }

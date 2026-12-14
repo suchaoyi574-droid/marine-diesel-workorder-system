@@ -19,7 +19,12 @@ import {
   validatePlanCompleteTime,
   validateStatusTransition,
 } from '../utils/stateMachine';
-import { canAccessMenu, hasPermission } from '../utils/rbac';
+import {
+  canAccessMenu,
+  canUserViewWorkOrder,
+  filterVisibleWorkOrders,
+  hasPermission,
+} from '../utils/rbac';
 import { computeDashboardKPIs } from '../utils/kpi';
 import {
   UTF8_BOM,
@@ -479,6 +484,31 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
       expect(hasPermission(admin, 'access_settings')).toBe(true);
       expect(hasPermission(admin, 'backup_restore')).toBe(true);
       expect(hasPermission(admin, 'clear_data')).toBe(true);
+    });
+
+    it('工单数据级权限隔离：普通维修人员仅可见与自己相关的工单，无关他人工单完全不可见', () => {
+      const juniorTech = SEED_PERSONNEL.find((p) => p.id === 'ST-11')!;
+      const visibleAdmin = filterVisibleWorkOrders(SEED_WORK_ORDERS, admin);
+      const visibleSup = filterVisibleWorkOrders(SEED_WORK_ORDERS, supervisor);
+      const visibleTech = filterVisibleWorkOrders(SEED_WORK_ORDERS, juniorTech);
+
+      expect(visibleAdmin).toHaveLength(SEED_WORK_ORDERS.length);
+      expect(visibleSup).toHaveLength(SEED_WORK_ORDERS.length);
+      // 维修人员看不到全厂 20 单，且可见的每一单都必须与自己有关
+      expect(visibleTech.length).toBeLessThan(SEED_WORK_ORDERS.length);
+      for (const wo of visibleTech) {
+        expect(canUserViewWorkOrder(wo, juniorTech)).toBe(true);
+      }
+
+      // 明确指派给 ST-01（陈工）且与 ST-11 无关的工单对 ST-11 严格不可见
+      const unrelatedOrder = SEED_WORK_ORDERS.find(
+        (w) =>
+          w.assigneeId === 'ST-01' &&
+          !w.reportedBy.includes(juniorTech.name) &&
+          !w.logs.some((l) => l.operatorId === juniorTech.id)
+      )!;
+      expect(unrelatedOrder).toBeDefined();
+      expect(canUserViewWorkOrder(unrelatedOrder, juniorTech)).toBe(false);
     });
   });
 

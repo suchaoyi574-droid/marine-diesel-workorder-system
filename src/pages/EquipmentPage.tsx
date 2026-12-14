@@ -39,6 +39,7 @@ export const EquipmentPage: React.FC = () => {
   const {
     state,
     currentUser,
+    visibleWorkOrders,
     openQuickCreateWorkOrder,
     addEngine,
     updateEngine,
@@ -255,13 +256,13 @@ export const EquipmentPage: React.FC = () => {
 
   const relatedOrders = useMemo(() => {
     if (selected.type === 'component') {
-      return state.workOrders.filter((w) => w.componentId === selected.id);
+      return visibleWorkOrders.filter((w) => w.componentId === selected.id);
     }
     if (selected.type === 'system') {
-      return state.workOrders.filter((w) => w.systemId === selected.id);
+      return visibleWorkOrders.filter((w) => w.systemId === selected.id);
     }
-    return state.workOrders.filter((w) => w.engineId === selected.id);
-  }, [selected, state.workOrders]);
+    return visibleWorkOrders.filter((w) => w.engineId === selected.id);
+  }, [selected, visibleWorkOrders]);
 
   const openCreateEngineModal = () => {
     setEngineError('');
@@ -546,7 +547,7 @@ export const EquipmentPage: React.FC = () => {
           const cmpCount = state.components.filter(
             (c) => c.engineId === eng.id
           ).length;
-          const openOrderCount = state.workOrders.filter(
+          const openOrderCount = visibleWorkOrders.filter(
             (w) => w.engineId === eng.id && w.status !== '已验收'
           ).length;
           const isSelectedEngine =

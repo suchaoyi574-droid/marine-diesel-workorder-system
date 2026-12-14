@@ -80,6 +80,7 @@ export const WorkOrdersPage: React.FC = () => {
   const {
     state,
     currentUser,
+    visibleWorkOrders,
     myPendingAssignedOrders,
     newlyAssignedOrderIds,
     acknowledgeAssignedOrder,
@@ -95,6 +96,9 @@ export const WorkOrdersPage: React.FC = () => {
     quickCreateDraft,
     clearQuickCreateDraft,
   } = useApp();
+
+  const isGlobalManager =
+    currentUser.role === 'admin' || currentUser.role === 'supervisor';
 
   // 直接以 Context 中的筛选状态作为单一数据源，彻底杜绝双状态不同步问题
   const statusFilter = workOrderStatusPreset;
@@ -173,8 +177,8 @@ export const WorkOrdersPage: React.FC = () => {
   }, [quickCreateDraft]);
 
   const kpis = useMemo(
-    () => computeDashboardKPIs(state.workOrders),
-    [state.workOrders]
+    () => computeDashboardKPIs(visibleWorkOrders),
+    [visibleWorkOrders]
   );
 
   const engineMap = useMemo(
@@ -205,30 +209,30 @@ export const WorkOrdersPage: React.FC = () => {
   // 我报修的在办工单数（已验收工单归入历史工单，不计入当前待办）
   const myActiveReportedCount = useMemo(
     () =>
-      state.workOrders.filter(
+      visibleWorkOrders.filter(
         (w) => w.status !== '已验收' && isReportedByMe(w)
       ).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.workOrders, currentUser.id, currentUser.name]
+    [visibleWorkOrders, currentUser.id, currentUser.name]
   );
 
   const isViewingHistory = statusFilter === '已验收';
 
   const overdueCount = useMemo(
     () =>
-      state.workOrders.filter((w) => getOrderDueState(w) === 'overdue').length,
-    [state.workOrders]
+      visibleWorkOrders.filter((w) => getOrderDueState(w) === 'overdue').length,
+    [visibleWorkOrders]
   );
 
   const dueTodayCount = useMemo(
     () =>
-      state.workOrders.filter((w) => getOrderDueState(w) === 'today').length,
-    [state.workOrders]
+      visibleWorkOrders.filter((w) => getOrderDueState(w) === 'today').length,
+    [visibleWorkOrders]
   );
 
   const filteredOrders = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    const list = state.workOrders.filter((wo) => {
+    const list = visibleWorkOrders.filter((wo) => {
       if (scopeFilter === 'MINE_ASSIGNED' && wo.assigneeId !== currentUser.id)
         return false;
       if (scopeFilter === 'MINE_REPORTED' && !isReportedByMe(wo)) return false;
@@ -284,7 +288,7 @@ export const WorkOrdersPage: React.FC = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    state.workOrders,
+    visibleWorkOrders,
     scopeFilter,
     currentUser.id,
     currentUser.name,
@@ -342,7 +346,9 @@ export const WorkOrdersPage: React.FC = () => {
             维修工单管理与全流程流转中心
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            覆盖10字段建档、按故障等级自动过滤派工、五态状态机流转、每单专属 SVG 流程图与非法跳步拦截
+            {isGlobalManager
+              ? '覆盖10字段建档、按故障等级自动过滤派工、五态状态机流转、每单专属 SVG 流程图与非法跳步拦截'
+              : `数据权限隔离已开启：仅展示指派给【${currentUser.name}】、由您报修或曾参与流转的相关工单，无关他人工单已自动隐藏`}
           </p>
         </div>
         <button
@@ -372,7 +378,7 @@ export const WorkOrdersPage: React.FC = () => {
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
           }`}
         >
-          全部待办工单 ({kpis.pendingOrders})
+          {isGlobalManager ? '全部待办工单' : '与我相关的待办'} ({kpis.pendingOrders})
         </button>
         <button
           type="button"
@@ -434,7 +440,7 @@ export const WorkOrdersPage: React.FC = () => {
           }`}
         >
           <Archive className="w-3.5 h-3.5" />
-          历史工单（已验收）
+          {isGlobalManager ? '历史工单（已验收）' : '我的历史工单（已验收）'}
           <span
             className={`font-mono px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
               isViewingHistory
@@ -485,9 +491,13 @@ export const WorkOrdersPage: React.FC = () => {
                 : kpis.statusCounts[st];
           const label =
             st === 'UNACCEPTED'
-              ? '全部在办工单'
+              ? isGlobalManager
+                ? '全部在办工单'
+                : '我的在办工单'
               : isHistoryTile
-                ? '历史工单（已验收）'
+                ? isGlobalManager
+                  ? '历史工单（已验收）'
+                  : '我的历史工单'
                 : st;
           const active = statusFilter === st;
           return (
@@ -551,13 +561,19 @@ export const WorkOrdersPage: React.FC = () => {
           }}
           className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
         >
-          <option value="UNACCEPTED">全部在办工单 ({kpis.pendingOrders})</option>
+          <option value="UNACCEPTED">
+            {isGlobalManager ? '全部在办工单' : '我的在办工单'} ({kpis.pendingOrders})
+          </option>
           <option value="待派单">待派单 ({kpis.statusCounts['待派单']})</option>
           <option value="已派单">已派单 ({kpis.statusCounts['已派单']})</option>
           <option value="维修中">维修中 ({kpis.statusCounts['维修中']})</option>
           <option value="试车中">试车中 ({kpis.statusCounts['试车中']})</option>
-          <option value="已验收">历史工单 · 已验收 ({kpis.acceptedOrders})</option>
-          <option value="ALL">含历史全部记录 ({kpis.totalOrders})</option>
+          <option value="已验收">
+            {isGlobalManager ? '历史工单 · 已验收' : '我的历史工单 · 已验收'} ({kpis.acceptedOrders})
+          </option>
+          <option value="ALL">
+            {isGlobalManager ? '含历史全部记录' : '与我相关全部记录'} ({kpis.totalOrders})
+          </option>
         </select>
 
         <select
