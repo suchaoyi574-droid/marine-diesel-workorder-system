@@ -236,16 +236,29 @@ export async function apiAdminResetPassword(
   }
 }
 
+export interface BackendSyncResult {
+  ok: boolean;
+  conflict?: boolean;
+  merged?: boolean;
+  message?: string;
+  lastModifiedAt?: string;
+  state?: AppDataState;
+  serverState?: AppDataState;
+  dbStats?: DbStatusInfo;
+}
+
 export async function syncStateToBackend(
   state: AppDataState,
-  clientId?: string
-): Promise<DbStatusInfo | null> {
+  clientId?: string,
+  baseLastModifiedAt?: string
+): Promise<BackendSyncResult | null> {
   if (!canUseBackendApi()) return null;
   try {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
     if (clientId) headers['X-Client-Id'] = clientId;
+    if (baseLastModifiedAt) headers['X-Base-Version'] = baseLastModifiedAt;
     const res = await fetchWithTimeout(
       '/api/state',
       {
@@ -255,9 +268,25 @@ export async function syncStateToBackend(
       },
       4000
     );
+    if (res.status === 409) {
+      const data = await res.json();
+      return {
+        ok: false,
+        conflict: true,
+        message: data?.message,
+        serverState: data?.serverState,
+        dbStats: data?.dbStats,
+      };
+    }
     if (!res.ok) return null;
     const data = await res.json();
-    return data?.dbStats || null;
+    return {
+      ok: true,
+      merged: Boolean(data?.merged),
+      lastModifiedAt: data?.lastModifiedAt,
+      state: data?.state,
+      dbStats: data?.dbStats,
+    };
   } catch {
     return null;
   }

@@ -161,10 +161,12 @@ export function getUserOrderRelations(
     });
   }
 
-  if (
-    order.reportedBy.includes(currentUser.name) ||
-    order.logs[0]?.operatorId === currentUser.id
-  ) {
+  const isReported = order.createdByUserId
+    ? order.createdByUserId === currentUser.id
+    : order.logs[0]?.operatorId === currentUser.id ||
+      order.reportedBy.includes(currentUser.name);
+
+  if (isReported) {
     badges.push({
       type: 'reported',
       label: '我报修的',
@@ -211,10 +213,11 @@ export function getRelevantWorkOrdersForUser(
       (w.status === '试车中' && canAccept && w.assigneeId !== currentUser.id)
   );
 
-  const reportedAll = workOrders.filter(
-    (w) =>
-      w.reportedBy.includes(currentUser.name) ||
-      w.logs[0]?.operatorId === currentUser.id
+  const reportedAll = workOrders.filter((w) =>
+    w.createdByUserId
+      ? w.createdByUserId === currentUser.id
+      : w.logs[0]?.operatorId === currentUser.id ||
+        w.reportedBy.includes(currentUser.name)
   );
 
   const relevantSet = new Map<string, WorkOrder>();

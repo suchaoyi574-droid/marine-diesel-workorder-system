@@ -332,7 +332,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 18620,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MAN-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-G60-02",
     "description": "镀铬缸套，超长冲程（单机配装数量：1）"
   },
   {
@@ -396,7 +396,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 18620,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MAN-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-G60-06",
     "description": "排气阀液压执行机构（单机配装数量：1）"
   },
   {
@@ -428,7 +428,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 18620,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MAN-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-G60-08",
     "description": "共轨高压供油泵（单机配装数量：1）"
   },
   {
@@ -444,7 +444,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 18620,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MAN-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-G60-09",
     "description": "齿轮式主机油泵（单机配装数量：1）"
   },
   {
@@ -476,7 +476,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 18620,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MAN-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-G60-11",
     "description": "轴流式增压器（单机配装数量：1）"
   },
   {
@@ -492,7 +492,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 18620,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MAN-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-G60-12",
     "description": "扫气空气冷却器（单机配装数量：1）"
   },
   {
@@ -508,7 +508,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 12480,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-WÄR-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-W46-01",
     "description": "铸铁缸盖，含气门座（单机配装数量：1）"
   },
   {
@@ -540,7 +540,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 12480,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-WÄR-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-W46-03",
     "description": "活塞+活塞环组件（单机配装数量：1）"
   },
   {
@@ -636,7 +636,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 12480,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-WÄR-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-W46-09",
     "description": "齿轮式机油泵（单机配装数量：1）"
   },
   {
@@ -668,7 +668,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 12480,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-WÄR-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-W46-11",
     "description": "径流增压器（单机配装数量：1）"
   },
   {
@@ -684,7 +684,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 12480,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-WÄR-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-W46-12",
     "description": "增压空气冷却器（单机配装数量：1）"
   },
   {
@@ -700,7 +700,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 6940,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MTU-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-M40-01",
     "description": "铝合金缸盖，V20 每列（单机配装数量：10）"
   },
   {
@@ -716,7 +716,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 6940,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MTU-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-M40-02",
     "description": "湿式缸套（单机配装数量：20）"
   },
   {
@@ -748,7 +748,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 6940,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MTU-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-M40-04",
     "description": "连杆大头轴瓦（单机配装数量：20）"
   },
   {
@@ -812,7 +812,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 6940,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MTU-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-M40-08",
     "description": "共轨高压油泵（单机配装数量：2）"
   },
   {
@@ -828,7 +828,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 6940,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MTU-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-M40-09",
     "description": "齿轮式机油泵（单机配装数量：1）"
   },
   {
@@ -860,7 +860,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 6940,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MTU-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-M40-11",
     "description": "两级顺序增压（单机配装数量：2）"
   },
   {
@@ -876,7 +876,7 @@ export const SEED_COMPONENTS: EquipmentComponent[] = [
     "currentHours": 6940,
     "criticality": "关键",
     "status": "运行中",
-    "recommendedSpareCode": "SP-MTU-ASM",
+    "recommendedSpareCode": "SP-EXT-CP-M40-12",
     "description": "增压空气冷却器（单机配装数量：2）"
   }
 ];
@@ -1119,12 +1119,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-02",
         "partName": "气缸套维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1150,12 +1150,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-02",
         "partName": "气缸套总成",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1435,12 +1435,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-06",
         "partName": "液压驱动单元维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1466,12 +1466,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-06",
         "partName": "液压驱动总成",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1597,12 +1597,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-08",
         "partName": "高压油泵维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1628,12 +1628,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-08",
         "partName": "高压油泵总成",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1682,12 +1682,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-09",
         "partName": "机油泵维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1713,12 +1713,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-09",
         "partName": "机油泵总成",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1844,12 +1844,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-11",
         "partName": "涡轮增压器维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1875,12 +1875,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-11",
         "partName": "涡轮增压器总成",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1929,12 +1929,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-12",
         "partName": "空冷器维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -1960,12 +1960,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-12",
         "partName": "空冷器总成",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2014,12 +2014,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-01",
         "partName": "气缸盖维修组件",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2045,12 +2045,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-01",
         "partName": "气缸盖总成",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2176,12 +2176,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-03",
         "partName": "活塞维修包",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2207,12 +2207,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-03",
         "partName": "活塞总成",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2646,12 +2646,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-09",
         "partName": "机油泵维修组件",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2677,12 +2677,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-09",
         "partName": "机油泵总成",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2808,12 +2808,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-11",
         "partName": "涡轮增压器维修组件",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2839,12 +2839,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-11",
         "partName": "涡轮增压器总成",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2893,12 +2893,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-12",
         "partName": "中冷器维修组件",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2924,12 +2924,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-12",
         "partName": "中冷器总成",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -2978,12 +2978,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-01",
         "partName": "气缸盖维修组件",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3009,12 +3009,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-01",
         "partName": "气缸盖总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3063,12 +3063,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-02",
         "partName": "气缸套维修组件",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3094,12 +3094,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-02",
         "partName": "气缸套总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3225,12 +3225,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-04",
         "partName": "连杆轴承维修组件",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3256,12 +3256,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-04",
         "partName": "连杆轴承总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3541,12 +3541,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-08",
         "partName": "高压油泵维修组件",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3572,12 +3572,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-08",
         "partName": "高压油泵总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3626,12 +3626,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-09",
         "partName": "机油泵维修组件",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3657,12 +3657,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-09",
         "partName": "机油泵总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3788,12 +3788,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-11",
         "partName": "顺序涡轮增压器维修组件",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3819,12 +3819,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-11",
         "partName": "顺序涡轮增压器总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3873,12 +3873,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 5,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-12",
         "partName": "中冷器维修组件",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -3904,12 +3904,12 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "estimatedHours": 10,
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-12",
         "partName": "中冷器总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -4603,15 +4603,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineRunningHours": 6844,
     "faultId": "FT-M40-105",
     "faultLevel": "高级",
-    "sparePartsHint": "顺序涡轮增压器总成(SP-MTU-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "顺序涡轮增压器总成(SP-EXT-CP-M40-11)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-11",
         "partName": "顺序涡轮增压器总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -4711,15 +4711,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineRunningHours": 18532,
     "faultId": "FT-G60-026",
     "faultLevel": "中级",
-    "sparePartsHint": "机油泵维修组件(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "机油泵维修组件(SP-EXT-CP-G60-09)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-09",
         "partName": "机油泵维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -4897,15 +4897,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineRunningHours": 6868,
     "faultId": "FT-M40-075",
     "faultLevel": "高级",
-    "sparePartsHint": "气缸盖总成(SP-MTU-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "气缸盖总成(SP-EXT-CP-M40-01)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
-        "partCode": "SP-MTU-ASM",
+        "partCode": "SP-EXT-CP-M40-01",
         "partName": "气缸盖总成",
-        "spec": "MTU 20V 4000 M93L 专用标准件",
+        "spec": "MTU 20V 4000 M93L 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -4994,15 +4994,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineRunningHours": 18556,
     "faultId": "FT-G60-032",
     "faultLevel": "中级",
-    "sparePartsHint": "涡轮增压器维修组件(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "涡轮增压器维修组件(SP-EXT-CP-G60-11)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-11",
         "partName": "涡轮增压器维修组件",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "充足"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -5451,15 +5451,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineRunningHours": 12448,
     "faultId": "FT-W46-072",
     "faultLevel": "高级",
-    "sparePartsHint": "中冷器总成(SP-WÄR-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "中冷器总成(SP-EXT-CP-W46-12)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
-        "partCode": "SP-WÄR-ASM",
+        "partCode": "SP-EXT-CP-W46-12",
         "partName": "中冷器总成",
-        "spec": "Wärtsilä 6L46F 专用标准件",
+        "spec": "Wärtsilä 6L46F 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",
@@ -5685,15 +5685,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineRunningHours": 18604,
     "faultId": "FT-G60-006",
     "faultLevel": "高级",
-    "sparePartsHint": "气缸套总成(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "气缸套总成(SP-EXT-CP-G60-02)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
-        "partCode": "SP-MAN-ASM",
+        "partCode": "SP-EXT-CP-G60-02",
         "partName": "气缸套总成",
-        "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
+        "spec": "MAN B&W 6G60ME-C9.2 专用标准件（需核实备件库编码）",
         "quantity": 1,
         "unit": "套",
-        "stockStatus": "偏低"
+        "stockStatus": "待核实"
       },
       {
         "partCode": "SP-015",

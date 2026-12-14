@@ -105,7 +105,42 @@ export class MarineDieselDB {
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     }
     this.db = new DatabaseSync(dbPath);
+    this.versionSnapshots = new Map();
     this.initSchema();
+    this.recordCurrentVersionSnapshot();
+  }
+
+  nextUniqueVersionTs(prevVersion) {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    const ms = String(d.getMilliseconds()).padStart(3, '0');
+    let candidate = `${y}-${m}-${day} ${hh}:${mm}:${ss}.${ms}`;
+    if (candidate === prevVersion) {
+      candidate = `${candidate}-${Math.random().toString(36).slice(2, 5)}`;
+    }
+    return candidate;
+  }
+
+  recordCurrentVersionSnapshot() {
+    try {
+      const curr = this.getFullState();
+      if (!curr?.lastModifiedAt) return;
+      this.versionSnapshots.set(
+        curr.lastModifiedAt,
+        new Map((curr.workOrders || []).map((w) => [w.id, JSON.stringify(w)]))
+      );
+      if (this.versionSnapshots.size > 30) {
+        const oldestKey = this.versionSnapshots.keys().next().value;
+        this.versionSnapshots.delete(oldestKey);
+      }
+    } catch {
+      // ignore during initial empty schema setup
+    }
   }
 
   initSchema() {
@@ -226,6 +261,7 @@ export class MarineDieselDB {
         fault_description TEXT NOT NULL,
         priority TEXT NOT NULL,
         reported_by TEXT NOT NULL,
+        created_by_user_id TEXT,
         plan_complete_time TEXT NOT NULL,
         status TEXT NOT NULL,
         created_at TEXT NOT NULL,
@@ -239,6 +275,7 @@ export class MarineDieselDB {
         submitted_for_test_at TEXT,
         accepted_at TEXT,
         repair_record TEXT,
+        repair_rounds_json TEXT,
         repair_hours REAL,
         trial_metrics_json TEXT,
         accepted_by_signature TEXT,
@@ -325,7 +362,9 @@ export class MarineDieselDB {
     ensureColumn('engines', 'next_overhaul_hours REAL');
     ensureColumn('work_orders', 'cylinder_unit TEXT');
     ensureColumn('work_orders', 'engine_running_hours REAL');
+    ensureColumn('work_orders', 'created_by_user_id TEXT');
     ensureColumn('work_orders', 'loto_checklist_json TEXT');
+    ensureColumn('work_orders', 'repair_rounds_json TEXT');
     ensureColumn('work_orders', 'trial_metrics_json TEXT');
     ensureColumn('work_orders', 'accepted_by_signature TEXT');
   }
@@ -381,7 +420,10 @@ export class MarineDieselDB {
   }
 
   saveFullState(state) {
-    const now = state.lastModifiedAt || nowTimestamp();
+    const prevMeta = this.db
+      .prepare("SELECT value FROM app_meta WHERE key = 'lastModifiedAt'")
+      .get();
+    const now = this.nextUniqueVersionTs(prevMeta?.value);
     this.db.exec('PRAGMA foreign_keys = OFF; BEGIN IMMEDIATE;');
     try {
       this.db.exec(`
@@ -551,12 +593,12 @@ export class MarineDieselDB {
           id, order_no, engine_id, system_id, component_id, cylinder_unit, engine_running_hours,
           fault_id, fault_level,
           spare_parts_hint, spare_parts_json, fault_description, priority,
-          reported_by, plan_complete_time, status, created_at, updated_at,
+          reported_by, created_by_user_id, plan_complete_time, status, created_at, updated_at,
           assignee_id, assignee_name, assignee_skill_level, dispatched_at,
           started_at, loto_checklist_json, submitted_for_test_at, accepted_at, repair_record,
-          repair_hours, trial_metrics_json, accepted_by_signature, satisfaction_score, acceptance_comment, reviewed,
+          repair_rounds_json, repair_hours, trial_metrics_json, accepted_by_signature, satisfaction_score, acceptance_comment, reviewed,
           rollback_count, last_rollback_reason
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const insLog = this.db.prepare(`
         INSERT INTO work_order_logs (
@@ -582,6 +624,7 @@ export class MarineDieselDB {
           w.faultDescription || '',
           w.priority || '一般',
           w.reportedBy || '',
+          w.createdByUserId ?? null,
           w.planCompleteTime || '',
           w.status,
           w.createdAt,
@@ -595,6 +638,7 @@ export class MarineDieselDB {
           w.submittedForTestAt ?? null,
           w.acceptedAt ?? null,
           w.repairRecord ?? null,
+          w.repairRounds ? JSON.stringify(w.repairRounds) : null,
           w.repairHours ?? null,
           w.trialMetrics ? JSON.stringify(w.trialMetrics) : null,
           w.acceptedBySignature ?? null,
@@ -629,10 +673,119 @@ export class MarineDieselDB {
 
       this.db.exec('COMMIT; PRAGMA foreign_keys = ON;');
       this.ensureAuthAccountsSynced();
+      this.recordCurrentVersionSnapshot();
       return { ok: true, lastModifiedAt: now };
     } catch (err) {
       this.db.exec('ROLLBACK; PRAGMA foreign_keys = ON;');
       throw err;
+    }
+  }
+
+  /**
+   * 带乐观并发版本检查与按单三方合并的保存接口：
+   * - 若客户端基于最新服务端版本提交：直接落库
+   * - 若 A/B 从同一旧版本分别修改了不同工单：自动执行按单三方合并，无损保留双方修改
+   * - 若 A/B 同时修改了同一张工单：返回 conflict=true (HTTP 409) 及冲突工单号，杜绝静默覆盖
+   */
+  saveFullStateWithConcurrency(incomingState, baseLastModifiedAt) {
+    const serverState = this.getFullState();
+    const serverVersion = serverState.lastModifiedAt;
+
+    if (!baseLastModifiedAt || baseLastModifiedAt === serverVersion) {
+      const saved = this.saveFullState(incomingState);
+      return { ok: true, merged: false, lastModifiedAt: saved.lastModifiedAt };
+    }
+
+    const baseOrdersMap = this.versionSnapshots.get(baseLastModifiedAt);
+    if (!baseOrdersMap) {
+      return {
+        ok: false,
+        conflict: true,
+        conflictedOrderNos: [],
+        serverState,
+        message: '版本基线已过期，服务端数据已被其他终端更新，已刷新至最新版本，请核对后重试。',
+      };
+    }
+
+    const serverMap = new Map((serverState.workOrders || []).map((w) => [w.id, w]));
+    const incomingMap = new Map((incomingState.workOrders || []).map((w) => [w.id, w]));
+    const allIds = new Set([
+      ...baseOrdersMap.keys(),
+      ...serverMap.keys(),
+      ...incomingMap.keys(),
+    ]);
+
+    const mergedOrders = [];
+    const conflictedOrderNos = [];
+
+    for (const id of allIds) {
+      const baseJson = baseOrdersMap.get(id) ?? null;
+      const srv = serverMap.get(id);
+      const inc = incomingMap.get(id);
+      const srvJson = srv ? JSON.stringify(srv) : null;
+      const incJson = inc ? JSON.stringify(inc) : null;
+
+      const changedByServer = srvJson !== baseJson;
+      const changedByClient = incJson !== baseJson;
+
+      if (changedByServer && changedByClient && srvJson !== incJson) {
+        conflictedOrderNos.push(inc?.orderNo || srv?.orderNo || id);
+        continue;
+      }
+
+      if (changedByClient) {
+        if (inc) mergedOrders.push(inc);
+      } else if (changedByServer) {
+        if (srv) mergedOrders.push(srv);
+      } else if (srv) {
+        mergedOrders.push(srv);
+      }
+    }
+
+    if (conflictedOrderNos.length > 0) {
+      return {
+        ok: false,
+        conflict: true,
+        conflictedOrderNos,
+        serverState,
+        message: `检测到同单并发冲突：工单 ${conflictedOrderNos.join('、')} 已被其他终端更新，已拦截覆盖并拉取最新数据。`,
+      };
+    }
+
+    const mergedState = {
+      ...serverState,
+      ...incomingState,
+      workOrders: mergedOrders,
+    };
+    const saved = this.saveFullState(mergedState);
+    return {
+      ok: true,
+      merged: true,
+      lastModifiedAt: saved.lastModifiedAt,
+      state: this.getFullState(),
+    };
+  }
+
+  /**
+   * SQLite WAL 模式下的一致性备份导出：
+   * 使用 SQLite 原生 VACUUM INTO 输出原子、自包含、已完全检查点的 .db 副本，
+   * 确保在独立目录打开该副本时 100% 完整包含全部表与最新一笔写入。
+   */
+  createConsistentBackupBuffer() {
+    const tmpBackupPath = path.join(
+      path.dirname(this.dbPath),
+      `.consistent_backup_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.db`
+    );
+    try {
+      const escaped = tmpBackupPath.replace(/'/g, "''");
+      this.db.exec(`VACUUM INTO '${escaped}'`);
+      return fs.readFileSync(tmpBackupPath);
+    } finally {
+      try {
+        if (fs.existsSync(tmpBackupPath)) fs.unlinkSync(tmpBackupPath);
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -790,6 +943,7 @@ export class MarineDieselDB {
         faultDescription: r.fault_description,
         priority: r.priority,
         reportedBy: r.reported_by,
+        ...(r.created_by_user_id ? { createdByUserId: r.created_by_user_id } : {}),
         planCompleteTime: r.plan_complete_time,
         status: r.status,
         createdAt: r.created_at,
@@ -809,6 +963,9 @@ export class MarineDieselDB {
           : {}),
         ...(r.accepted_at ? { acceptedAt: r.accepted_at } : {}),
         ...(r.repair_record ? { repairRecord: r.repair_record } : {}),
+        ...(r.repair_rounds_json
+          ? { repairRounds: JSON.parse(r.repair_rounds_json) }
+          : {}),
         ...(r.repair_hours !== null && r.repair_hours !== undefined
           ? { repairHours: r.repair_hours }
           : {}),

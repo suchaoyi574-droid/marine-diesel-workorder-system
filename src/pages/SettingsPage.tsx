@@ -338,6 +338,13 @@ export const SettingsPage: React.FC = () => {
   const [confirmAction, setConfirmAction] = useState<
     null | 'clear_orders' | 'reset_seed'
   >(null);
+  const [pendingBackupPreview, setPendingBackupPreview] = useState<{
+    filename: string;
+    warnings: string[];
+    payload: NonNullable<
+      Extract<ReturnType<typeof validateBackupJson>, { valid: true }>['payload']
+    >;
+  } | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
 
   // 打开“存储引擎状态”页签时自动加载当前选中表的预览
@@ -349,15 +356,16 @@ export const SettingsPage: React.FC = () => {
 
   // Esc 快捷关闭设置页弹窗
   useEffect(() => {
-    if (!editingFault && !confirmAction) return;
+    if (!editingFault && !confirmAction && !pendingBackupPreview) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (confirmAction) setConfirmAction(null);
+      if (pendingBackupPreview) setPendingBackupPreview(null);
+      else if (confirmAction) setConfirmAction(null);
       else if (editingFault) setEditingFault(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [editingFault, confirmAction]);
+  }, [editingFault, confirmAction, pendingBackupPreview]);
 
   if (!hasPermission(currentUser, 'access_settings')) {
     return (
@@ -401,9 +409,13 @@ export const SettingsPage: React.FC = () => {
     const { text } = decodeBufferSmart(buf);
     const checked = validateBackupJson(text);
     if (!checked.valid) {
-      pushToast('error', '备份恢复失败', checked.error);
+      pushToast('error', '备份恢复校验失败', checked.error);
     } else {
-      restoreFromBackupPayload(checked.payload);
+      setPendingBackupPreview({
+        filename: file.name,
+        warnings: checked.warnings,
+        payload: checked.payload,
+      });
     }
     if (backupInputRef.current) backupInputRef.current.value = '';
   };
@@ -1154,10 +1166,10 @@ export const SettingsPage: React.FC = () => {
           <div className="bg-white rounded-xl border border-rose-200 shadow-sm p-5 space-y-3">
             <div className="flex items-center gap-2 text-rose-700 font-bold text-sm">
               <Trash2 className="w-4 h-4" />
-              清空全部演示工单数据
+              清空全部工单数据（含演示、手工新建与导入）
             </div>
             <p className="text-slate-600 leading-relaxed">
-              清空当前全部 <strong>{state.workOrders.length}</strong> 条维修工单记录，保留当前 {state.engines.length} 台柴油机三级设备树、标准故障库及人员名单。清空后数据看板 4 项 KPI 实时归零且刷新页面后保持清空状态。
+              将清空当前系统内<strong>全部 {state.workOrders.length} 条工单</strong>（包括出厂演示工单、手工新建工单以及 CSV 导入工单），保留当前 {state.engines.length} 台柴油机三级设备树、备件库存、标准故障库及人员名单。清空后数据看板 4 项 KPI 实时归零且刷新页面后保持清空状态。
             </p>
             <button
               type="button"
@@ -1165,7 +1177,7 @@ export const SettingsPage: React.FC = () => {
               onClick={() => setConfirmAction('clear_orders')}
               className="px-4 py-2 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
             >
-              清空演示工单
+              清空全部工单 ({state.workOrders.length} 条)
             </button>
           </div>
 
@@ -1320,12 +1332,12 @@ export const SettingsPage: React.FC = () => {
               <div>
                 <h4 className="text-sm font-bold text-slate-900">
                   {confirmAction === 'clear_orders'
-                    ? '确认清空全部演示工单数据？'
+                    ? '确认清空当前全部工单（含演示、手工新建与导入）？'
                     : '确认恢复出厂全量演示种子数据？'}
                 </h4>
                 <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                   {confirmAction === 'clear_orders'
-                    ? '该操作将清空全部工单记录并将看板 KPI 归零（建议操作前先创建本地快照）。基础设备台账与故障字典不受影响。'
+                    ? `清空范围：当前全部 ${state.workOrders.length} 条工单（包含所有手工新建、导入和演示记录，建议操作前先创建本地快照）。基础设备台账、备件库存与故障字典不受影响。`
                     : '该操作将使用标准 3 型主机（MAN / Wärtsilä / MTU）、36个二级部件、15项备件库存、108条故障库、15名人员与20条全流程演示工单覆盖当前数据。'}
                 </p>
               </div>
@@ -1356,6 +1368,103 @@ export const SettingsPage: React.FC = () => {
                 }`}
               >
                 确认执行
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* JSON 备份恢复差异预览确认弹窗（与数据中心统一流程） */}
+      {pendingBackupPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认恢复 JSON 备份"
+          className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full p-5 space-y-4 text-xs">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  确认从 JSON 备份文件恢复全量数据？
+                </h4>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  文件：{pendingBackupPreview.filename} · 导出于{' '}
+                  {pendingBackupPreview.payload.exportedAt}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="关闭弹窗"
+                onClick={() => setPendingBackupPreview(null)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+              <div className="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+                整机：{state.engines.length} →{' '}
+                <strong className="text-navy-900">
+                  {pendingBackupPreview.payload.engines.length}
+                </strong>{' '}
+                台
+              </div>
+              <div className="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+                备件库存：{state.spareCatalog.length} →{' '}
+                <strong className="text-navy-900">
+                  {pendingBackupPreview.payload.spareCatalog
+                    ? pendingBackupPreview.payload.spareCatalog.length
+                    : state.spareCatalog.length}
+                </strong>{' '}
+                项
+              </div>
+              <div className="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+                故障库：{state.faults.length} →{' '}
+                <strong className="text-navy-900">
+                  {pendingBackupPreview.payload.faults.length}
+                </strong>{' '}
+                条
+              </div>
+              <div className="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+                人员：{state.personnel.length} →{' '}
+                <strong className="text-navy-900">
+                  {pendingBackupPreview.payload.personnel.length}
+                </strong>{' '}
+                人
+              </div>
+              <div className="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+                工单：{state.workOrders.length} →{' '}
+                <strong className="text-navy-900">
+                  {pendingBackupPreview.payload.workOrders.length}
+                </strong>{' '}
+                条
+              </div>
+            </div>
+            {pendingBackupPreview.warnings.length > 0 && (
+              <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-amber-900">
+                {pendingBackupPreview.warnings.map((w, i) => (
+                  <div key={i}>⚠️ {w}</div>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setPendingBackupPreview(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                data-testid="btn-confirm-settings-json-restore"
+                onClick={() => {
+                  restoreFromBackupPayload(pendingBackupPreview.payload);
+                  setPendingBackupPreview(null);
+                }}
+                className="px-4 py-2 rounded-lg bg-navy-800 text-white font-semibold hover:bg-navy-700"
+              >
+                确认覆盖恢复
               </button>
             </div>
           </div>

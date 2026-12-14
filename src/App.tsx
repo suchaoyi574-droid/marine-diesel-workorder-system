@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Anchor,
   Bell,
   BookOpenCheck,
   ChevronDown,
   ClipboardList,
   Database,
+  Download,
   FolderTree,
   GraduationCap,
   HardDrive,
@@ -14,6 +16,7 @@ import {
   LogOut,
   Menu,
   Plus,
+  RefreshCw,
   Settings,
   UserCheck,
   X,
@@ -44,43 +47,43 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: 'dashboard',
     label: '数据看板',
-    desc: 'F6 实时KPI与图表',
+    desc: '实时运维 KPI 与预警',
     icon: Activity,
   },
   {
     key: 'workorders',
     label: '工单管理',
-    desc: 'F3/F4/F5 派工与状态机',
+    desc: '派工、LOTO 与流转签验',
     icon: ClipboardList,
   },
   {
     key: 'equipment',
     label: '设备管理',
-    desc: 'F1 船机三级树台账',
+    desc: '在管主机三级结构台账',
     icon: FolderTree,
   },
   {
     key: 'faults',
     label: '故障管理',
-    desc: 'F2 四级联动与备件提示',
+    desc: '四级联动诊断与备件库',
     icon: BookOpenCheck,
   },
   {
     key: 'practice',
     label: '维修练习',
-    desc: '5本权威教材与在线刷题',
+    desc: '5本权威教材与模拟考核',
     icon: GraduationCap,
   },
   {
     key: 'data_io',
     label: '数据导入导出',
-    desc: 'F7 CSV/JSON 防乱码',
+    desc: 'CSV / JSON 备份与迁移',
     icon: Database,
   },
   {
     key: 'settings',
     label: '系统设置',
-    desc: 'F8/F9 数据库与权限安全',
+    desc: '存储引擎、权限与审计',
     icon: Settings,
   },
 ];
@@ -89,6 +92,10 @@ const AppShell: React.FC = () => {
   const {
     state,
     dbStatus,
+    storageWriteError,
+    lastSavedAt,
+    retryLocalSave,
+    exportEmergencyBackupJson,
     authReady,
     isAuthenticated,
     logout,
@@ -272,7 +279,7 @@ const AppShell: React.FC = () => {
               船用柴油机工单系统
             </div>
             <div className="text-[10px] text-cyan-300/90 font-mono mt-0.5 tracking-wide">
-              MD-WOMS · PRO v2.3
+              MD-WOMS · PRO v2.4
             </div>
           </div>
         </div>
@@ -294,17 +301,25 @@ const AppShell: React.FC = () => {
             <HardDrive className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="truncate font-medium" data-testid="storage-mode-badge">
               {dbStatus.mode === 'sqlite'
-                ? 'SQLite 数据库已连接'
-                : '本地存储 · 离线可用'}
+                ? 'SQLite 服务端已连接'
+                : '仅存本浏览器 · 离线可用'}
             </span>
           </div>
-          {dbStatus.mode === 'sqlite' && (
+          {dbStatus.mode === 'sqlite' ? (
             <div className="text-emerald-300/90 font-mono text-[10px] truncate">
               marine_diesel.db · {dbStatus.dbSizeKB ?? 0} KB
             </div>
+          ) : (
+            <div className="text-sky-300/80 text-[10px] truncate">
+              演示/单机模式（不跨设备共享）
+            </div>
           )}
           <div className="text-slate-400 font-mono text-[10px]">
-            最近同步：{state.lastModifiedAt}
+            {storageWriteError
+              ? '⚠️ 写入失败 · 尚未保存'
+              : dbStatus.mode === 'sqlite'
+                ? `服务端确认：${lastSavedAt || state.lastModifiedAt}`
+                : `上次保存：${lastSavedAt || state.lastModifiedAt}`}
           </div>
         </div>
       </aside>
@@ -590,6 +605,40 @@ const AppShell: React.FC = () => {
             </div>
           </div>
         </header>
+
+        {/* 常驻存储写入失败告警横幅（允许重试保存或立即另存 JSON 备份，杜绝静默丢数据） */}
+        {storageWriteError && (
+          <div
+            role="alert"
+            data-testid="storage-write-error-banner"
+            className="bg-rose-600 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-md no-print"
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-200" />
+              <span>尚未保存：{storageWriteError}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="btn-retry-local-save"
+                onClick={() => retryLocalSave()}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white text-rose-700 font-bold hover:bg-rose-50"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                立即重试保存
+              </button>
+              <button
+                type="button"
+                data-testid="btn-emergency-export-json"
+                onClick={exportEmergencyBackupJson}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-rose-800 border border-rose-300/50 text-white font-semibold hover:bg-rose-900"
+              >
+                <Download className="w-3.5 h-3.5" />
+                另存为 JSON 备份
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 页面内容画布（仅 opacity 过渡，不施加 transform，保证所有弹窗完美视口居中） */}
         <main

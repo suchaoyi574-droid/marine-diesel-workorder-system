@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Gauge, Package, ShieldCheck, X } from 'lucide-react';
 import { useApp, type QuickCreateDraft } from '../context/AppContext';
 import type { Priority } from '../types';
@@ -35,15 +35,29 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   const [reportedBy, setReportedBy] = useState('');
   const [planCompleteTime, setPlanCompleteTime] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const lastAutoDescRef = useRef<string>('');
+  const [pendingDescReplace, setPendingDescReplace] = useState<{
+    faultName: string;
+    nextDesc: string;
+  } | null>(null);
 
-  // Esc 快捷键关闭弹窗
+  // Esc 快捷键关闭 + 锁定背景滚动 + 关闭后焦点归位
   useEffect(() => {
     if (!open) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      if (prevFocused && typeof prevFocused.focus === 'function') {
+        prevFocused.focus();
+      }
+    };
   }, [open, onClose]);
 
   // 打开弹窗时初始化默认值或快捷草稿
@@ -71,13 +85,17 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     const defaultPlan = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')} 18:00`;
     setPlanCompleteTime(defaultPlan);
 
+    setPendingDescReplace(null);
     if (initialDraft?.faultId) {
       const flt = state.faults.find((f) => f.id === initialDraft.faultId);
       setSparePartsHint(flt ? formatSparePartsText(flt.spareParts) : '');
-      setFaultDescription(flt?.symptomSummary || '');
+      const autoDesc = flt?.symptomSummary || '';
+      setFaultDescription(autoDesc);
+      lastAutoDescRef.current = autoDesc;
     } else {
       setSparePartsHint('');
       setFaultDescription('');
+      lastAutoDescRef.current = '';
     }
     // 仅在弹窗打开或草稿变更时初始化表单，避免实时同步冲掉用户输入
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -179,11 +197,22 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     const flt = state.faults.find((f) => f.id === val);
     if (flt) {
       setSparePartsHint(formatSparePartsText(flt.spareParts));
-      if (!faultDescription.trim()) {
+      const trimmedCurrent = faultDescription.trim();
+      // 若当前描述为空，或等于上次系统自动填充的描述，则自动跟随新故障切换，彻底避免残留上一条故障描述
+      if (!trimmedCurrent || trimmedCurrent === lastAutoDescRef.current.trim()) {
         setFaultDescription(flt.symptomSummary);
+        lastAutoDescRef.current = flt.symptomSummary;
+        setPendingDescReplace(null);
+      } else {
+        // 用户已手工改写描述：弹出不侵入提示询问是否替换为新故障描述
+        setPendingDescReplace({
+          faultName: flt.faultName,
+          nextDesc: flt.symptomSummary,
+        });
       }
     } else {
       setSparePartsHint('');
+      setPendingDescReplace(null);
     }
     setErrors((prev) => ({ ...prev, faultId: '' }));
   };
@@ -247,7 +276,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
       aria-modal="true"
       aria-labelledby="create-wo-title"
     >
-      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[90dvh]">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-w-[calc(100vw-1rem)] overflow-hidden flex flex-col max-h-[90dvh]">
         <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-navy-950 to-navy-800 text-white flex items-center justify-between shrink-0">
           <div className="min-w-0 pr-2">
             <h3 id="create-wo-title" className="text-sm font-bold truncate">
@@ -565,6 +594,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
               value={faultDescription}
               onChange={(e) => {
                 setFaultDescription(e.target.value);
+                setPendingDescReplace(null);
                 setErrors((prev) => ({ ...prev, faultDescription: '' }));
               }}
               placeholder="请详细记录报警代码、排温/滑油压力/轨压/振动实测数值及发生工况..."
@@ -574,6 +604,37 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                   : 'border-slate-300'
               }`}
             />
+            {pendingDescReplace && (
+              <div
+                data-testid="fault-desc-sync-prompt"
+                className="mt-1.5 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950"
+              >
+                <span>
+                  已切换至故障<strong>「{pendingDescReplace.faultName}」</strong>，检测到您手工编辑过描述，是否替换为新故障标准描述？
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="btn-replace-fault-desc"
+                    onClick={() => {
+                      setFaultDescription(pendingDescReplace.nextDesc);
+                      lastAutoDescRef.current = pendingDescReplace.nextDesc;
+                      setPendingDescReplace(null);
+                    }}
+                    className="px-2.5 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-700"
+                  >
+                    替换为新描述
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDescReplace(null)}
+                    className="px-2.5 py-1 rounded border border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                  >
+                    保留当前手动内容
+                  </button>
+                </div>
+              </div>
+            )}
             {errors.faultDescription && (
               <p className="text-rose-600 mt-1 flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -619,12 +680,16 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
               <input
                 id="wo-plan-time"
                 data-testid="input-plan-time"
-                value={planCompleteTime}
+                type="datetime-local"
+                value={
+                  /^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}/.test(planCompleteTime)
+                    ? planCompleteTime.replace(' ', 'T').slice(0, 16)
+                    : planCompleteTime
+                }
                 onChange={(e) => {
-                  setPlanCompleteTime(e.target.value);
+                  setPlanCompleteTime(e.target.value.replace('T', ' '));
                   setErrors((prev) => ({ ...prev, planCompleteTime: '' }));
                 }}
-                placeholder="YYYY-MM-DD HH:mm"
                 className={`w-full px-3 py-2 rounded-lg border font-mono ${
                   errors.planCompleteTime
                     ? 'border-rose-500 ring-1 ring-rose-500/30'

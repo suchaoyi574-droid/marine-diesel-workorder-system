@@ -15,10 +15,14 @@ export interface ExamAttemptSummary {
   completedAt: string;
   scopeLabel: string;
   totalQuestions: number;
+  answeredCount: number;
   correctCount: number;
+  wrongCount: number;
+  unansweredCount: number;
   score: number;
   passed: boolean;
   durationSeconds: number;
+  timedOut?: boolean;
 }
 
 export interface UserPracticeProgress {
@@ -145,7 +149,9 @@ export function removeQuestionFromWrongBook(
 }
 
 /**
- * 交卷评分：同步将试卷每题写入个人刷题档案，错题自动收进错题本，并记录历史考分
+ * 交卷评分：
+ * - 仅已作答题目写入个人刷题进度与错题本；未作答（交白卷/空题）记 0 分，不虚增刷题进度也不污染错题本
+ * - 分开精确统计 已答 / 答对 / 答错 / 未作答 题数
  */
 export function submitExamPaper(params: {
   progress: UserPracticeProgress;
@@ -153,6 +159,7 @@ export function submitExamPaper(params: {
   answersMap: Record<string, string[]>;
   scopeLabel: string;
   durationSeconds: number;
+  timedOut?: boolean;
 }): {
   next: UserPracticeProgress;
   summary: ExamAttemptSummary;
@@ -160,22 +167,45 @@ export function submitExamPaper(params: {
     question: PracticeQuestion;
     selectedKeys: string[];
     isCorrect: boolean;
+    isUnanswered: boolean;
   }>;
 } {
-  const { progress, paperQuestions, answersMap, scopeLabel, durationSeconds } =
-    params;
+  const {
+    progress,
+    paperQuestions,
+    answersMap,
+    scopeLabel,
+    durationSeconds,
+    timedOut,
+  } = params;
 
   let current = progress;
+  let answeredCount = 0;
   let correctCount = 0;
+  let wrongCount = 0;
+  let unansweredCount = 0;
+
   const details = paperQuestions.map((q) => {
     const selected = answersMap[q.id] || [];
+    if (selected.length === 0) {
+      unansweredCount += 1;
+      return {
+        question: q,
+        selectedKeys: [],
+        isCorrect: false,
+        isUnanswered: true,
+      };
+    }
+    answeredCount += 1;
     const { next, isCorrect } = recordPracticeAttempt(current, q, selected);
     current = next;
     if (isCorrect) correctCount += 1;
+    else wrongCount += 1;
     return {
       question: q,
       selectedKeys: selected,
       isCorrect,
+      isUnanswered: false,
     };
   });
 
@@ -186,10 +216,14 @@ export function submitExamPaper(params: {
     completedAt: formatTimestamp(),
     scopeLabel,
     totalQuestions: paperQuestions.length,
+    answeredCount,
     correctCount,
+    wrongCount,
+    unansweredCount,
     score,
     passed: score >= 80,
     durationSeconds: Math.max(1, durationSeconds),
+    timedOut,
   };
 
   return {

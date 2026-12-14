@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -60,6 +60,7 @@ export const DataIOPage: React.FC = () => {
   // JSON 导入预览状态
   const [jsonPreview, setJsonPreview] = useState<{
     filename: string;
+    warnings: string[];
     payload: NonNullable<
       Extract<ReturnType<typeof validateBackupJson>, { valid: true }>['payload']
     >;
@@ -67,6 +68,81 @@ export const DataIOPage: React.FC = () => {
 
   const csvFileRef = useRef<HTMLInputElement>(null);
   const jsonFileRef = useRef<HTMLInputElement>(null);
+
+  // 实时预校验 CSV 内容与影响差异（拦截错表覆盖、统计将新增/跳过/移除/拒绝条数）
+  const csvDiffSummary = useMemo(() => {
+    if (!csvPreview) return null;
+    if (csvTarget === 'workOrders') {
+      const parsed = importWorkOrdersFromCsv(
+        csvPreview.records,
+        state.engines,
+        state.systems,
+        state.components,
+        state.faults,
+        state.personnel
+      );
+      const existingNos = new Set(state.workOrders.map((w) => w.orderNo));
+      const incomingNos = new Set(parsed.imported.map((w) => w.orderNo));
+      const willAdd = parsed.imported.filter(
+        (w) => !existingNos.has(w.orderNo)
+      ).length;
+      const willSkipDup = parsed.imported.length - willAdd;
+      const willRemove =
+        csvMode === 'replace'
+          ? state.workOrders.filter((w) => !incomingNos.has(w.orderNo)).length
+          : 0;
+      const willPreserveLogs =
+        csvMode === 'replace'
+          ? state.workOrders
+              .filter((w) => incomingNos.has(w.orderNo))
+              .reduce((s, w) => s + w.logs.length, 0)
+          : 0;
+      return {
+        validCount: parsed.imported.length,
+        rejectedCount: csvPreview.records.length - parsed.imported.length,
+        willAdd,
+        willSkipDup,
+        willRemove,
+        willPreserveLogs,
+        errors: parsed.errors,
+      };
+    }
+    if (csvTarget === 'faults') {
+      const parsed = importFaultsFromCsv(
+        csvPreview.records,
+        state.engines,
+        state.systems,
+        state.components
+      );
+      const existingCodes = new Set(state.faults.map((f) => f.code));
+      const willAdd = parsed.imported.filter(
+        (f) => !existingCodes.has(f.code)
+      ).length;
+      return {
+        validCount: parsed.imported.length,
+        rejectedCount: csvPreview.records.length - parsed.imported.length,
+        willAdd,
+        willSkipDup: parsed.imported.length - willAdd,
+        willRemove: csvMode === 'replace' ? state.faults.length : 0,
+        willPreserveLogs: 0,
+        errors: parsed.errors,
+      };
+    }
+    const parsed = importPersonnelFromCsv(csvPreview.records);
+    const existingNos = new Set(state.personnel.map((p) => p.employeeNo));
+    const willAdd = parsed.imported.filter(
+      (p) => !existingNos.has(p.employeeNo)
+    ).length;
+    return {
+      validCount: parsed.imported.length,
+      rejectedCount: csvPreview.records.length - parsed.imported.length,
+      willAdd,
+      willSkipDup: parsed.imported.length - willAdd,
+      willRemove: csvMode === 'replace' ? state.personnel.length : 0,
+      willPreserveLogs: 0,
+      errors: parsed.errors,
+    };
+  }, [csvPreview, csvTarget, csvMode, state]);
 
   if (!canImportExport) {
     return (
@@ -222,10 +298,10 @@ export const DataIOPage: React.FC = () => {
         });
         return;
       }
-      importWorkOrdersBatch(imported, csvMode);
+      const res = importWorkOrdersBatch(imported, csvMode);
       setImportReport({
-        type: 'success',
-        message: `成功导入 ${imported.length} 条工单（源编码：${csvPreview.encoding}，零乱码解析）。`,
+        type: res.ok ? 'success' : 'error',
+        message: `${res.message}（源编码：${csvPreview.encoding}）。`,
         details: errors.length > 0 ? errors : undefined,
       });
       setCsvPreview(null);
@@ -239,15 +315,15 @@ export const DataIOPage: React.FC = () => {
       if (imported.length === 0) {
         setImportReport({
           type: 'error',
-          message: '未能导入有效故障库条目，请核对表头是否包含「故障名称」。',
+          message: '未能导入有效故障库条目，请核对表头是否包含「故障名称」及有效设备关联。',
           details: errors,
         });
         return;
       }
-      importFaultsBatch(imported, csvMode);
+      const res = importFaultsBatch(imported, csvMode);
       setImportReport({
-        type: 'success',
-        message: `成功导入 ${imported.length} 条故障库记录（源编码：${csvPreview.encoding}）。`,
+        type: res.ok ? 'success' : 'error',
+        message: `${res.message}（源编码：${csvPreview.encoding}）。`,
         details: errors.length > 0 ? errors : undefined,
       });
       setCsvPreview(null);
@@ -261,10 +337,10 @@ export const DataIOPage: React.FC = () => {
         });
         return;
       }
-      importPersonnelBatch(imported, csvMode);
+      const res = importPersonnelBatch(imported, csvMode);
       setImportReport({
-        type: 'success',
-        message: `成功导入 ${imported.length} 名人员信息（源编码：${csvPreview.encoding}）。`,
+        type: res.ok ? 'success' : 'error',
+        message: `${res.message}（源编码：${csvPreview.encoding}）。`,
         details: errors.length > 0 ? errors : undefined,
       });
       setCsvPreview(null);
@@ -290,7 +366,11 @@ export const DataIOPage: React.FC = () => {
         setJsonPreview(null);
         return;
       }
-      setJsonPreview({ filename: file.name, payload: checked.payload });
+      setJsonPreview({
+        filename: file.name,
+        warnings: checked.warnings,
+        payload: checked.payload,
+      });
     } catch (err) {
       setImportReport({
         type: 'error',
@@ -527,16 +607,59 @@ export const DataIOPage: React.FC = () => {
             </label>
           </div>
 
-          {csvPreview && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3">
+          {csvPreview && csvDiffSummary && (
+            <div
+              data-testid="csv-import-preview"
+              className={`rounded-xl border p-3.5 space-y-3 ${
+                csvDiffSummary.validCount === 0
+                  ? 'border-rose-300 bg-rose-50/60'
+                  : 'border-emerald-200 bg-emerald-50/40'
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-bold text-emerald-900">
-                    解析成功：{csvPreview.filename}
+                  <span
+                    className={`font-bold ${
+                      csvDiffSummary.validCount === 0
+                        ? 'text-rose-900'
+                        : 'text-emerald-900'
+                    }`}
+                  >
+                    {csvDiffSummary.validCount === 0
+                      ? `校验未通过（已拦截）：${csvPreview.filename}`
+                      : `预校验通过：${csvPreview.filename}`}
                   </span>
-                  <div className="text-[11px] text-emerald-700 mt-0.5">
-                    检测文件编码：<strong>{csvPreview.encoding}</strong> · 共解析{' '}
-                    <strong>{csvPreview.records.length}</strong> 条记录
+                  <div className="text-[11px] text-slate-700 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                    <span>
+                      编码：<strong>{csvPreview.encoding}</strong>
+                    </span>
+                    <span>
+                      有效通过：<strong className="text-emerald-700">{csvDiffSummary.validCount}</strong> 条
+                    </span>
+                    <span>
+                      校验拒绝：<strong className="text-rose-700">{csvDiffSummary.rejectedCount}</strong> 条
+                    </span>
+                    {csvMode === 'append' ? (
+                      <>
+                        <span>
+                          预计新增：<strong>{csvDiffSummary.willAdd}</strong>
+                        </span>
+                        <span>
+                          重复跳过：<strong>{csvDiffSummary.willSkipDup}</strong>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span>
+                          覆盖移除：<strong className="text-amber-700">{csvDiffSummary.willRemove}</strong> 条
+                        </span>
+                        {csvTarget === 'workOrders' && (
+                          <span>
+                            保留原审计日志：<strong>{csvDiffSummary.willPreserveLogs}</strong> 条（并自动建安全还原点）
+                          </span>
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -549,13 +672,32 @@ export const DataIOPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    data-testid="btn-confirm-csv-import"
+                    disabled={csvDiffSummary.validCount === 0}
                     onClick={handleConfirmCsvImport}
-                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700"
+                    className={`px-3.5 py-1.5 rounded-lg font-semibold ${
+                      csvDiffSummary.validCount > 0
+                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                    }`}
                   >
-                    确认导入 ({csvPreview.records.length} 条)
+                    {csvDiffSummary.validCount === 0
+                      ? '无有效记录可导入'
+                      : `确认导入 (${csvDiffSummary.validCount} 条)`}
                   </button>
                 </div>
               </div>
+
+              {csvDiffSummary.errors.length > 0 && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-[11px] text-rose-800 space-y-0.5 max-h-28 overflow-y-auto">
+                  {csvDiffSummary.errors.slice(0, 6).map((err, idx) => (
+                    <div key={idx}>• {err}</div>
+                  ))}
+                  {csvDiffSummary.errors.length > 6 && (
+                    <div>...另有 {csvDiffSummary.errors.length - 6} 条校验错误</div>
+                  )}
+                </div>
+              )}
 
               <div className="overflow-x-auto bg-white rounded-lg border border-slate-200 max-h-44">
                 <table className="w-full text-[11px] text-left">
@@ -625,12 +767,20 @@ export const DataIOPage: React.FC = () => {
               <div className="font-bold text-navy-900">
                 备份文件校验通过：{jsonPreview.filename}
               </div>
-              <div className="grid grid-cols-3 gap-2 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                 <div className="bg-white rounded p-2 border border-sky-100">
                   整机：<strong>{jsonPreview.payload.engines.length}</strong> 台
                 </div>
                 <div className="bg-white rounded p-2 border border-sky-100">
                   三级部件：<strong>{jsonPreview.payload.components.length}</strong> 个
+                </div>
+                <div className="bg-white rounded p-2 border border-sky-100">
+                  备件库存：
+                  <strong>
+                    {jsonPreview.payload.spareCatalog
+                      ? `${jsonPreview.payload.spareCatalog.length} 项`
+                      : '未包含（保留现库）'}
+                  </strong>
                 </div>
                 <div className="bg-white rounded p-2 border border-sky-100">
                   故障库：<strong>{jsonPreview.payload.faults.length}</strong> 条
@@ -641,10 +791,14 @@ export const DataIOPage: React.FC = () => {
                 <div className="bg-white rounded p-2 border border-sky-100">
                   工单：<strong>{jsonPreview.payload.workOrders.length}</strong> 条
                 </div>
-                <div className="bg-white rounded p-2 border border-sky-100">
-                  导出时间：{jsonPreview.payload.exportedAt}
-                </div>
               </div>
+              {jsonPreview.warnings.length > 0 && (
+                <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900">
+                  {jsonPreview.warnings.map((w, i) => (
+                    <div key={i}>⚠️ {w}</div>
+                  ))}
+                </div>
+              )}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"

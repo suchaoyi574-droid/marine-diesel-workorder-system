@@ -26,7 +26,7 @@ function sendJson(res, statusCode, payload) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id, X-Base-Version',
     'Cache-Control': 'no-store',
   });
   res.end(body);
@@ -94,7 +94,7 @@ export async function createAppServer({ dbPath } = {}) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id, X-Base-Version',
         });
         res.end();
         return;
@@ -241,14 +241,28 @@ export async function createAppServer({ dbPath } = {}) {
         if (!body || !Array.isArray(body.engines)) {
           return sendJson(res, 400, { error: '缺少完整的业务状态数据' });
         }
-        const saved = db.saveFullState(body);
+        const baseLastModifiedAt =
+          req.headers['x-base-version'] || body._baseLastModifiedAt || undefined;
+        const result = db.saveFullStateWithConcurrency(body, baseLastModifiedAt);
+        if (result.conflict) {
+          return sendJson(res, 409, {
+            ok: false,
+            conflict: true,
+            conflictedOrderNos: result.conflictedOrderNos,
+            message: result.message,
+            serverState: result.serverState,
+            dbStats: db.getDbStats(),
+          });
+        }
         broadcastDbUpdate('state_updated', {
-          lastModifiedAt: saved.lastModifiedAt,
+          lastModifiedAt: result.lastModifiedAt,
           clientId: req.headers['x-client-id'] || '',
         });
         return sendJson(res, 200, {
           ok: true,
-          lastModifiedAt: saved.lastModifiedAt,
+          merged: Boolean(result.merged),
+          lastModifiedAt: result.lastModifiedAt,
+          ...(result.merged ? { state: result.state } : {}),
           dbStats: db.getDbStats(),
         });
       }
@@ -273,11 +287,13 @@ export async function createAppServer({ dbPath } = {}) {
         if (!fs.existsSync(db.dbPath)) {
           return sendJson(res, 404, { error: '数据库文件尚未生成' });
         }
-        const buf = fs.readFileSync(db.dbPath);
+        // 使用 SQLite 一致性备份接口（VACUUM INTO），保证 WAL 模式下下载的副本完整自包含最新写入
+        const buf = db.createConsistentBackupBuffer();
         res.writeHead(200, {
           'Content-Type': 'application/octet-stream',
           'Content-Disposition': 'attachment; filename="marine_diesel.db"',
           'Content-Length': buf.length,
+          'Cache-Control': 'no-store',
         });
         res.end(buf);
         return;

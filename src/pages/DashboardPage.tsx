@@ -83,8 +83,7 @@ export const DashboardPage: React.FC = () => {
     openWorkOrderDirectly,
     openQuickCreateWorkOrder,
     setActiveMenu,
-    setWorkOrderStatusPreset,
-    setWorkOrderScopePreset,
+    jumpToWorkOrdersView,
   } = useApp();
 
   const kpis = useMemo(
@@ -123,13 +122,18 @@ export const DashboardPage: React.FC = () => {
     [kpis.levelCounts]
   );
 
-  const urgentPendingOrders = useMemo(
-    () =>
-      state.workOrders
-        .filter((w) => w.status !== '已验收')
-        .slice(0, 6),
-    [state.workOrders]
-  );
+  const urgentPendingOrders = useMemo(() => {
+    const priorityRank = { 特急: 3, 紧急: 2, 一般: 1 } as const;
+    return state.workOrders
+      .filter((w) => w.status !== '已验收')
+      .sort((a, b) => {
+        const diff =
+          (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0);
+        if (diff !== 0) return diff;
+        return a.planCompleteTime.localeCompare(b.planCompleteTime);
+      })
+      .slice(0, 6);
+  }, [state.workOrders]);
 
   // 与当前登录人对应的维修事件（指派给我 / 待我派工验收 / 我报修的 / 全部与我相关）
   const relevantOrders = useMemo(
@@ -210,9 +214,8 @@ export const DashboardPage: React.FC = () => {
     [state.workOrders, expandedFlowOrderId]
   );
 
-  const jumpToOrders = (status: WorkOrderStatus | 'ALL') => {
-    setWorkOrderStatusPreset(status);
-    setActiveMenu('workorders');
+  const jumpToOrders = (status: 'ALL' | 'UNACCEPTED' | WorkOrderStatus) => {
+    jumpToWorkOrdersView({ status, scope: 'ALL', due: 'ALL' });
   };
 
   return (
@@ -304,11 +307,12 @@ export const DashboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              setWorkOrderStatusPreset('ALL');
-              setWorkOrderScopePreset(
-                myPendingAssignedOrders.length > 0 ? 'MINE_ASSIGNED' : 'ALL'
-              );
-              setActiveMenu('workorders');
+              jumpToWorkOrdersView({
+                status: 'ALL',
+                scope:
+                  myPendingAssignedOrders.length > 0 ? 'MINE_ASSIGNED' : 'ALL',
+                due: 'ALL',
+              });
             }}
             className="text-xs font-semibold text-sky-100 hover:text-white hover:underline"
           >
@@ -577,9 +581,10 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* KPI 2: 待处理工单数量 */}
+        {/* KPI 2: 待处理工单数量（点击精确展示全部未验收 13 单并清除旧筛选） */}
         <div
-          onClick={() => jumpToOrders('待派单')}
+          data-testid="kpi-pending-orders-card"
+          onClick={() => jumpToOrders('UNACCEPTED')}
           className="cursor-pointer rounded-2xl surface-card surface-card-hover p-5 relative overflow-hidden"
         >
           <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400" />

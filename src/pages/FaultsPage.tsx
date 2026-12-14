@@ -512,35 +512,52 @@ export const FaultsPage: React.FC = () => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {selectedFault.spareParts.map((sp) => (
-                          <tr key={sp.partCode}>
-                            <td className="py-2 px-2 font-mono text-slate-500">
-                              {sp.partCode}
-                            </td>
-                            <td className="py-2 px-2 font-medium text-slate-800">
-                              {sp.partName}
-                            </td>
-                            <td className="py-2 px-2 text-slate-500">
-                              {sp.spec}
-                            </td>
-                            <td className="py-2 px-2 font-semibold text-navy-800">
-                              {sp.quantity} {sp.unit}
-                            </td>
-                            <td className="py-2 px-2">
-                              <span
-                                className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
-                                  sp.stockStatus === '充足'
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : sp.stockStatus === '偏低'
-                                      ? 'bg-amber-50 text-amber-700'
-                                      : 'bg-rose-50 text-rose-700'
-                                }`}
-                              >
-                                {sp.stockStatus}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
+                        {selectedFault.spareParts.map((sp) => {
+                          const catMatch = state.spareCatalog.find(
+                            (c) => c.partCode === sp.partCode
+                          );
+                          const liveStatus = catMatch
+                            ? catMatch.stockQuantity <= 0
+                              ? '缺货'
+                              : catMatch.stockQuantity <= 3
+                                ? '偏低'
+                                : '充足'
+                            : '待核实';
+                          return (
+                            <tr key={sp.partCode}>
+                              <td className="py-2 px-2 font-mono text-slate-500">
+                                {sp.partCode}
+                              </td>
+                              <td className="py-2 px-2 font-medium text-slate-800">
+                                {sp.partName}
+                              </td>
+                              <td className="py-2 px-2 text-slate-500">
+                                {sp.spec}
+                              </td>
+                              <td className="py-2 px-2 font-semibold text-navy-800">
+                                {sp.quantity} {sp.unit}
+                              </td>
+                              <td className="py-2 px-2 whitespace-nowrap">
+                                <span
+                                  data-testid={`spare-stock-badge-${sp.partCode}`}
+                                  className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${
+                                    liveStatus === '充足'
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : liveStatus === '偏低'
+                                        ? 'bg-amber-50 text-amber-700'
+                                        : liveStatus === '缺货'
+                                          ? 'bg-rose-50 text-rose-700'
+                                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                  }`}
+                                >
+                                  {catMatch
+                                    ? `${liveStatus}（余 ${catMatch.stockQuantity} ${catMatch.unit}）`
+                                    : '待核实（台账外）'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   )}

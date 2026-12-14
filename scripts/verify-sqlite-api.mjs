@@ -128,7 +128,84 @@ try {
   ).json();
   assert.equal(resetRes.ok, true);
   assert.equal(resetRes.dbStats.tables.work_orders, 20);
-  console.log('   ✓ REST API 健康检查、登录认证/改密/重置、表预览、事务写入与重置全部验证通过');
+
+  // 验证 3a：双客户端从同一版本分别修改两张不同工单 -> 服务端自动合并并保留双方修改
+  const boot0 = await (await fetch(`${base}/api/state`)).json();
+  const baseVer = boot0.state.lastModifiedAt;
+  const clientA = JSON.parse(JSON.stringify(boot0.state));
+  const clientB = JSON.parse(JSON.stringify(boot0.state));
+  clientA.workOrders[0].faultDescription = '并发客户端A修改第1张单';
+  clientB.workOrders[1].faultDescription = '并发客户端B修改第2张单';
+
+  const saveA = await fetch(`${base}/api/state`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Base-Version': baseVer },
+    body: JSON.stringify(clientA),
+  });
+  assert.equal(saveA.status, 200);
+
+  const saveB = await fetch(`${base}/api/state`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Base-Version': baseVer },
+    body: JSON.stringify(clientB),
+  });
+  assert.equal(saveB.status, 200);
+  const saveBJson = await saveB.json();
+  assert.equal(saveBJson.merged, true);
+  const afterMerge = await (await fetch(`${base}/api/state`)).json();
+  const wo0 = afterMerge.state.workOrders.find((w) => w.id === clientA.workOrders[0].id);
+  const wo1 = afterMerge.state.workOrders.find((w) => w.id === clientB.workOrders[1].id);
+  assert.equal(wo0.faultDescription, '并发客户端A修改第1张单');
+  assert.equal(wo1.faultDescription, '并发客户端B修改第2张单');
+
+  // 验证 3b：双客户端从同一版本修改同一张工单 -> 返回 HTTP 409 并发冲突拦截
+  const baseVer2 = afterMerge.state.lastModifiedAt;
+  const conflictA = JSON.parse(JSON.stringify(afterMerge.state));
+  const conflictB = JSON.parse(JSON.stringify(afterMerge.state));
+  conflictA.workOrders[0].faultDescription = '同单冲突A写入';
+  conflictB.workOrders[0].faultDescription = '同单冲突B写入';
+
+  const resCA = await fetch(`${base}/api/state`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Base-Version': baseVer2 },
+    body: JSON.stringify(conflictA),
+  });
+  assert.equal(resCA.status, 200);
+
+  const resCB = await fetch(`${base}/api/state`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Base-Version': baseVer2 },
+    body: JSON.stringify(conflictB),
+  });
+  assert.equal(resCB.status, 409);
+
+  // 验证 3c：WAL 模式下通过 /api/db/download 下载数据库并在独立目录打开，核对最新写入完整可读
+  const dlRes = await fetch(`${base}/api/db/download`);
+  assert.equal(dlRes.status, 200);
+  const dlBuf = Buffer.from(await dlRes.arrayBuffer());
+  const isolatedCopy = path.join(ROOT, 'data', 'isolated_download_check.db');
+  fs.writeFileSync(isolatedCopy, dlBuf);
+  try {
+    const checkDb = new MarineDieselDB(isolatedCopy);
+    const copyState = checkDb.getFullState();
+    assert.equal(copyState.workOrders.length, 20);
+    const copiedWo0 = copyState.workOrders.find((w) => w.id === conflictA.workOrders[0].id);
+    assert.equal(copiedWo0.faultDescription, '同单冲突A写入');
+    checkDb.close();
+  } finally {
+    for (const ext of ['', '-wal', '-shm']) {
+      if (fs.existsSync(isolatedCopy + ext)) fs.unlinkSync(isolatedCopy + ext);
+    }
+  }
+
+  // 测试结束前重置测试库
+  await fetch(`${base}/api/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentUserId: 'ST-01' }),
+  });
+
+  console.log('   ✓ REST API 健康检查、登录认证/改密/重置、双客户端并发合并、同单409冲突拦截与WAL一致性下载全部验证通过');
 } finally {
   server.close();
   apiDb.close();

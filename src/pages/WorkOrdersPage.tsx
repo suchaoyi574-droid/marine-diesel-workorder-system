@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   Eye,
   Filter,
   GitBranch,
@@ -14,8 +16,12 @@ import {
   Play,
   Send,
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import type { FaultLevel, WorkOrderStatus } from '../types';
+import {
+  useApp,
+  type WorkOrderDueFilter,
+  type WorkOrderStatusFilter,
+} from '../context/AppContext';
+import type { FaultLevel, WorkOrder } from '../types';
 import {
   FaultLevelBadge,
   PriorityBadge,
@@ -28,8 +34,9 @@ import { WorkOrderFlowchart } from '../components/WorkOrderFlowchart';
 import { computeDashboardKPIs } from '../utils/kpi';
 import { getPermissionDenyReason, hasPermission } from '../utils/rbac';
 
-const STATUS_OPTIONS: Array<'ALL' | WorkOrderStatus> = [
+const STATUS_OPTIONS: Array<WorkOrderStatusFilter> = [
   'ALL',
+  'UNACCEPTED',
   '待派单',
   '已派单',
   '维修中',
@@ -37,14 +44,37 @@ const STATUS_OPTIONS: Array<'ALL' | WorkOrderStatus> = [
   '已验收',
 ];
 
-const STATUS_TILE_ACCENTS: Record<'ALL' | WorkOrderStatus, string> = {
+const STATUS_TILE_ACCENTS: Record<WorkOrderStatusFilter, string> = {
   ALL: 'from-navy-800 to-sky-600',
+  UNACCEPTED: 'from-rose-500 to-amber-500',
   待派单: 'from-amber-500 to-orange-400',
   已派单: 'from-sky-500 to-cyan-400',
   维修中: 'from-indigo-600 to-blue-500',
   试车中: 'from-purple-600 to-fuchsia-500',
   已验收: 'from-emerald-500 to-teal-400',
 };
+
+function getOrderDueState(wo: WorkOrder): 'overdue' | 'today' | 'normal' {
+  if (wo.status === '已验收' || !wo.planCompleteTime) return 'normal';
+  const normalized = wo.planCompleteTime
+    .trim()
+    .replace(/\//g, '-')
+    .replace(' ', 'T');
+  const dueDate = new Date(
+    normalized.length === 16 ? `${normalized}:00` : normalized
+  );
+  if (Number.isNaN(dueDate.getTime())) return 'normal';
+  const now = new Date();
+  if (dueDate.getTime() < now.getTime()) return 'overdue';
+  if (
+    dueDate.getFullYear() === now.getFullYear() &&
+    dueDate.getMonth() === now.getMonth() &&
+    dueDate.getDate() === now.getDate()
+  ) {
+    return 'today';
+  }
+  return 'normal';
+}
 
 export const WorkOrdersPage: React.FC = () => {
   const {
@@ -58,6 +88,9 @@ export const WorkOrdersPage: React.FC = () => {
     setWorkOrderStatusPreset,
     workOrderScopePreset,
     setWorkOrderScopePreset,
+    workOrderDuePreset,
+    setWorkOrderDuePreset,
+    workOrderFilterResetSeq,
     focusedWorkOrderId,
     clearFocusedWorkOrderId,
     quickCreateDraft,
@@ -69,12 +102,23 @@ export const WorkOrdersPage: React.FC = () => {
   const setStatusFilter = setWorkOrderStatusPreset;
   const scopeFilter = workOrderScopePreset;
   const setScopeFilter = setWorkOrderScopePreset;
+  const dueFilter = workOrderDuePreset;
+  const setDueFilter = setWorkOrderDuePreset;
 
   const [engineFilter, setEngineFilter] = useState<string>('ALL');
   const [levelFilter, setLevelFilter] = useState<'ALL' | FaultLevel>('ALL');
   const [keyword, setKeyword] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
+
+  // 从看板卡片跳转过来时自动清空本地旧筛选条件，确保列表数与卡片数字 100% 一致
+  useEffect(() => {
+    if (workOrderFilterResetSeq === 0) return;
+    setEngineFilter('ALL');
+    setLevelFilter('ALL');
+    setKeyword('');
+    setPage(1);
+  }, [workOrderFilterResetSeq]);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
@@ -104,7 +148,15 @@ export const WorkOrdersPage: React.FC = () => {
   // 筛选条件变化时回到第 1 页
   useEffect(() => {
     setPage(1);
-  }, [scopeFilter, statusFilter, engineFilter, levelFilter, keyword, pageSize]);
+  }, [
+    scopeFilter,
+    statusFilter,
+    dueFilter,
+    engineFilter,
+    levelFilter,
+    keyword,
+    pageSize,
+  ]);
 
   useEffect(() => {
     if (focusedWorkOrderId) {
@@ -143,14 +195,30 @@ export const WorkOrdersPage: React.FC = () => {
     [state.faults]
   );
 
-  const isReportedByMe = (wo: (typeof state.workOrders)[number]) =>
-    wo.reportedBy.includes(currentUser.name) ||
-    wo.logs[0]?.operatorId === currentUser.id;
+  const isReportedByMe = (wo: (typeof state.workOrders)[number]) => {
+    if (wo.createdByUserId) return wo.createdByUserId === currentUser.id;
+    return (
+      wo.logs[0]?.operatorId === currentUser.id ||
+      wo.reportedBy.includes(currentUser.name)
+    );
+  };
 
   const myReportedCount = useMemo(
     () => state.workOrders.filter((w) => isReportedByMe(w)).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.workOrders, currentUser.id, currentUser.name]
+  );
+
+  const overdueCount = useMemo(
+    () =>
+      state.workOrders.filter((w) => getOrderDueState(w) === 'overdue').length,
+    [state.workOrders]
+  );
+
+  const dueTodayCount = useMemo(
+    () =>
+      state.workOrders.filter((w) => getOrderDueState(w) === 'today').length,
+    [state.workOrders]
   );
 
   const filteredOrders = useMemo(() => {
@@ -159,7 +227,15 @@ export const WorkOrdersPage: React.FC = () => {
       if (scopeFilter === 'MINE_ASSIGNED' && wo.assigneeId !== currentUser.id)
         return false;
       if (scopeFilter === 'MINE_REPORTED' && !isReportedByMe(wo)) return false;
-      if (statusFilter !== 'ALL' && wo.status !== statusFilter) return false;
+      if (statusFilter === 'UNACCEPTED') {
+        if (wo.status === '已验收') return false;
+      } else if (statusFilter !== 'ALL' && wo.status !== statusFilter) {
+        return false;
+      }
+      if (dueFilter === 'OVERDUE' && getOrderDueState(wo) !== 'overdue')
+        return false;
+      if (dueFilter === 'DUE_TODAY' && getOrderDueState(wo) !== 'today')
+        return false;
       if (engineFilter !== 'ALL' && wo.engineId !== engineFilter) return false;
       if (levelFilter !== 'ALL' && wo.faultLevel !== levelFilter) return false;
       if (!kw) return true;
@@ -180,7 +256,8 @@ export const WorkOrdersPage: React.FC = () => {
       );
     });
 
-    // 把刚刚新指派给本人的工单自动置顶，确保第一时间映入眼帘
+    // 把刚刚新指派给本人的工单自动置顶，其次按紧急程度与截止时间排序
+    const priorityRank = { 特急: 3, 紧急: 2, 一般: 1 } as const;
     return [...list].sort((a, b) => {
       const aNew = newlyAssignedOrderIds.includes(a.id)
         ? 2
@@ -192,7 +269,13 @@ export const WorkOrdersPage: React.FC = () => {
         : b.assigneeId === currentUser.id && b.status !== '已验收'
           ? 1
           : 0;
-      return bNew - aNew;
+      if (bNew !== aNew) return bNew - aNew;
+      if (a.status !== '已验收' && b.status === '已验收') return -1;
+      if (a.status === '已验收' && b.status !== '已验收') return 1;
+      const pDiff =
+        (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0);
+      if (pDiff !== 0) return pDiff;
+      return b.createdAt.localeCompare(a.createdAt);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -202,6 +285,7 @@ export const WorkOrdersPage: React.FC = () => {
     currentUser.name,
     newlyAssignedOrderIds,
     statusFilter,
+    dueFilter,
     engineFilter,
     levelFilter,
     keyword,
@@ -229,6 +313,8 @@ export const WorkOrdersPage: React.FC = () => {
     setWorkOrderScopePreset('ALL');
     setStatusFilter('ALL');
     setWorkOrderStatusPreset('ALL');
+    setDueFilter('ALL');
+    setWorkOrderDuePreset('ALL');
     setEngineFilter('ALL');
     setLevelFilter('ALL');
     setKeyword('');
@@ -349,21 +435,32 @@ export const WorkOrdersPage: React.FC = () => {
         )}
       </div>
 
-      {/* 状态快捷筛选与同源统计条（与数据看板严格一致） */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* 状态快捷筛选与同源统计条（与数据看板严格一致，包含「待处理未验收」） */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
         {STATUS_OPTIONS.map((st) => {
           const count =
-            st === 'ALL' ? kpis.totalOrders : kpis.statusCounts[st];
+            st === 'ALL'
+              ? kpis.totalOrders
+              : st === 'UNACCEPTED'
+                ? kpis.pendingOrders
+                : kpis.statusCounts[st];
+          const label =
+            st === 'ALL'
+              ? '全部工单'
+              : st === 'UNACCEPTED'
+                ? '未验收待处理'
+                : st;
           const active = statusFilter === st;
           return (
             <button
               key={st}
               type="button"
+              data-testid={`status-tile-${st}`}
               onClick={() => {
                 setStatusFilter(st);
                 setWorkOrderStatusPreset(st);
               }}
-              className={`relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition-all ${
+              className={`relative overflow-hidden rounded-2xl border px-3.5 py-2.5 text-left transition-all ${
                 active
                   ? 'bg-gradient-to-br from-navy-900 to-navy-800 text-white border-navy-800 shadow-lg shadow-navy-900/15 -translate-y-0.5'
                   : 'surface-card surface-card-hover text-slate-700'
@@ -373,39 +470,56 @@ export const WorkOrdersPage: React.FC = () => {
                 className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${STATUS_TILE_ACCENTS[st]}`}
               />
               <div
-                className={`text-xs font-medium ${active ? 'text-sky-200' : 'text-slate-500'}`}
+                className={`text-[11px] font-medium truncate ${active ? 'text-sky-200' : 'text-slate-500'}`}
               >
-                {st === 'ALL' ? '全部工单' : st}
+                {label}
               </div>
-              <div className="text-2xl font-extrabold font-mono mt-1">{count}</div>
+              <div className="text-xl sm:text-2xl font-extrabold font-mono mt-0.5">
+                {count}
+              </div>
             </button>
           );
         })}
       </div>
 
-      {/* 多维度条件筛选与关键词模糊搜索栏 */}
-      <div className="rounded-2xl surface-card p-3.5 flex flex-wrap items-center gap-3 text-xs">
+      {/* 多维度条件筛选与关键词模糊搜索栏（含逾期 / 今日到期筛选） */}
+      <div className="rounded-2xl surface-card p-3.5 flex flex-wrap items-center gap-2.5 text-xs">
         <div className="flex items-center gap-1.5 text-slate-500 font-medium">
           <Filter className="w-3.5 h-3.5" />
-          筛选条件：
+          筛选：
         </div>
 
         <select
           aria-label="按工单状态筛选"
           value={statusFilter}
           onChange={(e) => {
-            const val = e.target.value as 'ALL' | WorkOrderStatus;
+            const val = e.target.value as WorkOrderStatusFilter;
             setStatusFilter(val);
             setWorkOrderStatusPreset(val);
           }}
           className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
         >
           <option value="ALL">全部状态 ({kpis.totalOrders})</option>
+          <option value="UNACCEPTED">未验收待处理 ({kpis.pendingOrders})</option>
           <option value="待派单">待派单 ({kpis.statusCounts['待派单']})</option>
           <option value="已派单">已派单 ({kpis.statusCounts['已派单']})</option>
           <option value="维修中">维修中 ({kpis.statusCounts['维修中']})</option>
           <option value="试车中">试车中 ({kpis.statusCounts['试车中']})</option>
           <option value="已验收">已验收 ({kpis.statusCounts['已验收']})</option>
+        </select>
+
+        <select
+          aria-label="按截止时限筛选"
+          data-testid="select-due-filter"
+          value={dueFilter}
+          onChange={(e) =>
+            setDueFilter(e.target.value as WorkOrderDueFilter)
+          }
+          className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
+        >
+          <option value="ALL">全部时限</option>
+          <option value="OVERDUE">已逾期 ({overdueCount})</option>
+          <option value="DUE_TODAY">今日到期 ({dueTodayCount})</option>
         </select>
 
         <select
@@ -449,6 +563,7 @@ export const WorkOrdersPage: React.FC = () => {
 
         {(scopeFilter !== 'ALL' ||
           statusFilter !== 'ALL' ||
+          dueFilter !== 'ALL' ||
           engineFilter !== 'ALL' ||
           levelFilter !== 'ALL' ||
           keyword.trim()) && (
@@ -468,8 +583,98 @@ export const WorkOrdersPage: React.FC = () => {
         </span>
       </div>
 
-      {/* 工单主列表（最右侧操作列 sticky right-0 固定，1280px 常规屏无需横向拖拉即可一键操作） */}
-      <div className="rounded-2xl surface-card overflow-hidden">
+      {/* 移动端单列卡片视图（< 768px 零横向滚动，保留单号、故障、时限、状态与核心操作） */}
+      <div
+        data-testid="mobile-workorder-cards"
+        className="md:hidden space-y-3"
+      >
+        {paginatedOrders.length === 0 ? (
+          <div className="rounded-2xl surface-card py-12 text-center text-slate-400 text-xs">
+            当前筛选条件下暂无工单记录
+          </div>
+        ) : (
+          paginatedOrders.map((wo) => {
+            const eng = engineMap.get(wo.engineId);
+            const cmp = componentMap.get(wo.componentId);
+            const flt = faultMap.get(wo.faultId);
+            const isMine = wo.assigneeId === currentUser.id;
+            const dueState = getOrderDueState(wo);
+            const actionText =
+              wo.status === '待派单'
+                ? '按等级派工'
+                : wo.status === '已派单'
+                  ? '接单开工'
+                  : wo.status === '维修中'
+                    ? '提请试车'
+                    : wo.status === '试车中'
+                      ? '试车验收'
+                      : '查看档案';
+            return (
+              <div
+                key={wo.id}
+                className={`rounded-2xl surface-card p-3.5 space-y-2.5 text-xs ${
+                  isMine ? 'border-l-4 border-l-sky-600 bg-sky-50/35' : ''
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="font-mono font-bold text-navy-900">
+                      {wo.orderNo}
+                    </span>
+                    {isMine && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">
+                        属于我
+                      </span>
+                    )}
+                    <PriorityBadge priority={wo.priority} />
+                  </div>
+                  <StatusBadge status={wo.status} />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <FaultLevelBadge level={wo.faultLevel} />
+                    <span className="font-semibold text-slate-900 break-words">
+                      {flt?.faultName || wo.faultId}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {eng?.name.split(' ')[0]} · {cmp?.name}
+                    {wo.cylinderUnit ? `（${wo.cylinderUnit}）` : ''}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <div className="text-[11px] font-mono text-slate-500 flex items-center gap-1">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>{wo.planCompleteTime}</span>
+                    {dueState === 'overdue' && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-sans font-bold text-[10px]">
+                        已逾期
+                      </span>
+                    )}
+                    {dueState === 'today' && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-sans font-bold text-[10px]">
+                        今日到期
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openDetail(wo.id)}
+                    className="px-3 py-1.5 rounded-lg bg-navy-800 text-white font-semibold hover:bg-navy-700"
+                  >
+                    {actionText}
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* 桌面/平板工单主列表（最右侧操作列 sticky right-0 固定，1280px 常规屏无需横向拖拉即可一键操作） */}
+      <div className="hidden md:block rounded-2xl surface-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
@@ -588,8 +793,22 @@ export const WorkOrdersPage: React.FC = () => {
                           <div className="text-slate-700 truncate max-w-[130px]">
                             {wo.reportedBy}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                            限：{wo.planCompleteTime}
+                          <div className="text-[11px] font-mono text-slate-400 mt-0.5 flex items-center gap-1">
+                            <span>限：{wo.planCompleteTime}</span>
+                            {getOrderDueState(wo) === 'overdue' && (
+                              <span
+                                title="已超过要求完成时限"
+                                className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-rose-100 text-rose-700 font-sans font-bold text-[10px]"
+                              >
+                                <AlertTriangle className="w-2.5 h-2.5" />
+                                逾期
+                              </span>
+                            )}
+                            {getOrderDueState(wo) === 'today' && (
+                              <span className="px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-sans font-bold text-[10px]">
+                                今日
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -782,50 +1001,50 @@ export const WorkOrdersPage: React.FC = () => {
             </tbody>
           </table>
         </div>
-
-        {/* 工单列表分页栏 */}
-        {filteredOrders.length > 0 && (
-          <div className="px-4 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <div className="flex items-center gap-2">
-              <span>
-                第 <strong className="font-mono">{safePage}</strong> /{' '}
-                <strong className="font-mono">{totalPages}</strong> 页（共{' '}
-                <strong className="font-mono">{filteredOrders.length}</strong> 条）
-              </span>
-              <select
-                aria-label="每页显示条数"
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="px-2 py-1 border border-slate-200 rounded bg-white text-[11px]"
-              >
-                <option value={10}>10 条/页</option>
-                <option value={20}>20 条/页</option>
-                <option value={50}>50 条/页</option>
-              </select>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                上一页
-              </button>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
-              >
-                下一页
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* 工单列表分页栏（桌面端与手机卡片端共用） */}
+      {filteredOrders.length > 0 && (
+        <div className="rounded-2xl surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>
+              第 <strong className="font-mono">{safePage}</strong> /{' '}
+              <strong className="font-mono">{totalPages}</strong> 页（共{' '}
+              <strong className="font-mono">{filteredOrders.length}</strong> 条）
+            </span>
+            <select
+              aria-label="每页显示条数"
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="px-2 py-1 border border-slate-200 rounded bg-white text-[11px]"
+            >
+              <option value={10}>10 条/页</option>
+              <option value={20}>20 条/页</option>
+              <option value={50}>50 条/页</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              上一页
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+            >
+              下一页
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 新增工单 10 字段弹窗 */}
       <CreateWorkOrderModal

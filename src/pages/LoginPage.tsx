@@ -3,6 +3,8 @@ import {
   AlertCircle,
   Anchor,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Database,
   Eye,
@@ -26,6 +28,7 @@ export const LoginPage: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showMobileIntro, setShowMobileIntro] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,8 +60,8 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row marine-canvas">
-      {/* 左侧海工深海蓝数字驾驶舱品牌面板 */}
-      <div className="lg:w-[52%] xl:w-[56%] bg-gradient-to-br from-[#040c1a] via-[#0a1b36] to-[#0f2b52] text-white p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden">
+      {/* 左侧海工深海蓝数字驾驶舱品牌面板（移动端折叠在登录表单下方，确保手机首屏立即可登录） */}
+      <div className="order-2 lg:order-1 lg:w-[52%] xl:w-[56%] bg-gradient-to-br from-[#040c1a] via-[#0a1b36] to-[#0f2b52] text-white p-5 sm:p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden">
         {/* 精密海工网格 + 柔和海洋极光光晕 */}
         <div className="pointer-events-none absolute inset-0 marine-hero-grid opacity-95" />
         <div className="pointer-events-none absolute -top-28 -left-24 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl" />
@@ -67,14 +70,14 @@ export const LoginPage: React.FC = () => {
         {/* 顶部品牌 */}
         <div className="relative z-10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400/30 to-cyan-500/10 border border-sky-300/40 flex items-center justify-center text-sky-200 shadow-lg shadow-sky-950/50 backdrop-blur-sm">
-              <Anchor className="w-6 h-6" />
+            <div className="w-11 h-11 lg:w-12 lg:h-12 rounded-2xl bg-gradient-to-br from-sky-400/30 to-cyan-500/10 border border-sky-300/40 flex items-center justify-center text-sky-200 shadow-lg shadow-sky-950/50 backdrop-blur-sm shrink-0">
+              <Anchor className="w-5 h-5 lg:w-6 lg:h-6" />
             </div>
             <div>
-              <div className="text-lg font-bold tracking-tight flex items-center gap-2">
+              <div className="text-base lg:text-lg font-bold tracking-tight flex items-center gap-2">
                 船用柴油机维修工单管理系统
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-sky-400/20 text-sky-200 border border-sky-300/30">
-                  v2.3
+                  v2.4
                 </span>
               </div>
               <div className="text-[11px] font-mono text-sky-300/90 tracking-wide mt-0.5">
@@ -82,10 +85,26 @@ export const LoginPage: React.FC = () => {
               </div>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowMobileIntro((v) => !v)}
+            className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[11px] text-sky-200 shrink-0"
+          >
+            {showMobileIntro ? '收起简介' : '平台简介'}
+            {showMobileIntro ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
 
-        {/* 中部核心介绍 */}
-        <div className="relative z-10 my-9 space-y-6 max-w-xl">
+        {/* 中部核心介绍（移动端默认折叠，桌面端始终展开） */}
+        <div
+          className={`relative z-10 my-6 lg:my-9 space-y-6 max-w-xl ${
+            showMobileIntro ? 'block' : 'hidden lg:block'
+          }`}
+        >
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-sky-300/25 text-xs text-sky-100 backdrop-blur-md shadow-sm">
             <span
               className={`w-2 h-2 rounded-full ${
@@ -95,8 +114,8 @@ export const LoginPage: React.FC = () => {
               }`}
             />
             {dbStatus.mode === 'sqlite'
-              ? 'SQLite 关系型数据库实时在线（SSE 实时推送 + scrypt 认证）'
-              : '离线安全认证模式就绪（支持免环境双击运行与跨页同步）'}
+              ? '已连接本地 SQLite 数据库服务（支持局域网多人协同与实时推送）'
+              : '公开演示 / 离线本地模式（数据仅存当前浏览器，支持离线使用）'}
           </div>
 
           <h1 className="text-3xl lg:text-[40px] font-extrabold leading-[1.18] tracking-tight">
@@ -193,18 +212,31 @@ export const LoginPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 右侧洁净高质感登录表单面板 */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md space-y-6 animate-fade-up">
-          <div className="bg-white/95 backdrop-blur-xl rounded-3xl border border-slate-200/90 shadow-2xl shadow-navy-900/10 p-7 sm:p-8 space-y-6 relative overflow-hidden">
+      {/* 右侧洁净高质感登录表单面板（手机端置顶显示在首屏，无需下滚 1500px） */}
+      <div className="order-1 lg:order-2 flex-1 flex items-center justify-center p-4 sm:p-8 lg:p-10">
+        <div className="w-full max-w-md space-y-4 sm:space-y-6 animate-page-in">
+          <div className="bg-white/95 backdrop-blur-xl rounded-3xl border border-slate-200/90 shadow-2xl shadow-navy-900/10 p-5 sm:p-8 space-y-5 relative overflow-hidden">
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-800 via-sky-500 to-cyan-400" />
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200/80 px-3 py-1 rounded-full">
-                <Lock className="w-3.5 h-3.5" />
-                统一身份认证登录
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200/80 px-3 py-1 rounded-full">
+                  <Lock className="w-3.5 h-3.5" />
+                  统一身份认证登录
+                </div>
+                <span
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                    dbStatus.mode === 'sqlite'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                  }`}
+                >
+                  {dbStatus.mode === 'sqlite'
+                    ? 'SQLite 联机服务'
+                    : '演示环境 · 仅存本浏览器'}
+                </span>
               </div>
-              <h2 className="text-2xl font-extrabold text-slate-900 mt-3 tracking-tight">
-                欢迎登录运维工作台
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-3 tracking-tight">
+                船用柴油机运维工作台
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 请输入您的工号（如 <code className="font-mono text-navy-700 bg-slate-100 px-1 py-0.5 rounded">ST-02</code>）、姓名或快捷账号（<code className="font-mono text-navy-700 bg-slate-100 px-1 py-0.5 rounded">admin</code>）及密码
@@ -309,7 +341,7 @@ export const LoginPage: React.FC = () => {
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-700 flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  三类角色演示账号（点击快速填入）
+                  演示环境快捷体验账号（点击填入）
                 </span>
                 <span className="text-[11px] text-slate-400">
                   全员 ST-01~ST-15 均可登录

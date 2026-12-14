@@ -48,6 +48,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     updateWorkOrder,
     deleteWorkOrder,
     dispatchWorkOrder,
+    reassignWorkOrder,
     startRepairWorkOrder,
     submitWorkOrderForTest,
     acceptWorkOrder,
@@ -71,22 +72,23 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
   const [editSpareHint, setEditSpareHint] = useState('');
   const [editDesc, setEditDesc] = useState('');
 
-  // 派工表单状态
+  // 派工与改派表单状态
   const [selectedAssigneeId, setSelectedAssigneeId] = useState('');
   const [dispatchComment, setDispatchComment] = useState('');
+  const [showReassign, setShowReassign] = useState(false);
+  const [reassignTargetId, setReassignTargetId] = useState('');
+  const [reassignReason, setReassignReason] = useState('');
 
   // 开工 LOTO 检查清单 + 提请试车表单状态
   const [lotoChecked, setLotoChecked] = useState<string[]>([]);
   const [startComment, setStartComment] = useState('');
   const [repairRecord, setRepairRecord] = useState('');
-  const [repairHours, setRepairHours] = useState<string>('4');
+  const [repairHours, setRepairHours] = useState<string>('2');
 
-  // 试车验收（含热工参数、备件扣减、电子签字）/ 回退表单状态
+  // 试车验收（按工单ID隔离、初始留空不默认通过或默认5分）
   const [acceptHours, setAcceptHours] = useState<string>('4');
-  const [satisfactionScore, setSatisfactionScore] = useState<number>(5);
-  const [acceptanceComment, setAcceptanceComment] = useState(
-    '码头/实船负荷试车各项参数达标，故障彻底消除，同意验收闭环。'
-  );
+  const [satisfactionScore, setSatisfactionScore] = useState<number>(0);
+  const [acceptanceComment, setAcceptanceComment] = useState('');
   const [signatureText, setSignatureText] = useState('');
   const [exhaustTempC, setExhaustTempC] = useState('');
   const [pmaxBar, setPmaxBar] = useState('');
@@ -102,14 +104,23 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
   // 非法跳步拦截横幅提示
   const [guardBanner, setGuardBanner] = useState<string | null>(null);
 
-  // Esc 关闭弹窗
+  // Esc 关闭弹窗 + 锁定背景滚动 + 关闭后焦点归位
   useEffect(() => {
     if (!orderId) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      if (prevFocused && typeof prevFocused.focus === 'function') {
+        prevFocused.focus();
+      }
+    };
   }, [orderId, onClose]);
 
   useEffect(() => {
@@ -118,16 +129,21 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     setConfirmVoid(false);
     setSelectedAssigneeId('');
     setDispatchComment('');
+    setShowReassign(false);
+    setReassignTargetId('');
+    setReassignReason('');
     setLotoChecked([]);
     setStartComment('');
-    setRepairRecord(order.repairRecord || '');
-    const defaultH =
-      order.repairHours ||
-      state.faults.find((f) => f.id === order.faultId)?.estimatedHours ||
-      4;
-    setRepairHours(String(defaultH));
-    setAcceptHours(String(defaultH));
-    setSatisfactionScore(5);
+    // 若为试车回退返修新一轮，清空输入框以便录入本轮新措施，避免重复覆盖第一轮
+    setRepairRecord(order.rollbackCount > 0 ? '' : order.repairRecord || '');
+    const estH =
+      state.faults.find((f) => f.id === order.faultId)?.estimatedHours || 4;
+    const roundDefaultH = order.rollbackCount > 0 ? 1.5 : order.repairHours || estH;
+    setRepairHours(String(roundDefaultH));
+    setAcceptHours(String(order.repairHours || estH));
+    // 严格按工单 ID + 状态隔离：切换工单立即清空评分与验收意见，杜绝串单与默认合格
+    setSatisfactionScore(0);
+    setAcceptanceComment('');
     setSignatureText(`${currentUser.name} · ${currentUser.jobTitle}`);
     setExhaustTempC('');
     setPmaxBar('');
@@ -164,8 +180,8 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
   const canAccept = hasPermission(currentUser, 'accept_workorder');
   const canRejectTest = hasPermission(currentUser, 'reject_test');
 
-  const isTechNotOwner =
-    currentUser.role === 'technician' &&
+  const isNotAssignedOwner =
+    currentUser.role !== 'admin' &&
     Boolean(order.assigneeId) &&
     order.assigneeId !== currentUser.id;
 
@@ -173,8 +189,28 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     Boolean(order.assigneeId) && order.assigneeId === currentUser.id;
 
   const isCreator =
+    order.createdByUserId === currentUser.id ||
     order.logs[0]?.operatorId === currentUser.id ||
     order.reportedBy.includes(currentUser.name);
+
+  const priorRounds =
+    order.repairRounds && order.repairRounds.length > 0
+      ? order.repairRounds
+      : order.repairRecord && order.repairHours
+        ? [
+            {
+              round: 1,
+              recordedAt: order.submittedForTestAt || order.updatedAt,
+              operatorId: order.assigneeId || '',
+              operatorName: order.assigneeName || '维修人员',
+              hours: order.repairHours,
+              record: order.repairRecord,
+            },
+          ]
+        : [];
+  const priorTotalHours = Number(
+    priorRounds.reduce((s, r) => s + (Number(r.hours) || 0), 0).toFixed(1)
+  );
 
   const canEditOrder =
     order.status !== '已验收' &&
@@ -271,6 +307,27 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     else setGuardBanner(null);
   };
 
+  const handleReassign = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reassignTargetId) {
+      setGuardBanner('请选择改派后的目标承修人员。');
+      return;
+    }
+    if (reassignReason.trim().length < 2) {
+      setGuardBanner('请填写改派原因（如换班、误派或负荷调整）。');
+      return;
+    }
+    const res = reassignWorkOrder(order.id, reassignTargetId, reassignReason);
+    if (!res.ok) {
+      setGuardBanner(res.message);
+    } else {
+      setShowReassign(false);
+      setReassignTargetId('');
+      setReassignReason('');
+      setGuardBanner(null);
+    }
+  };
+
   const toggleLotoItem = (item: string) => {
     setLotoChecked((prev) =>
       prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
@@ -304,6 +361,10 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
   const handleAccept = (e: React.FormEvent) => {
     e.preventDefault();
     const hours = Number(acceptHours);
+    if (!acceptanceComment.trim()) {
+      setGuardBanner('请人工填写本工单的实际试车验收意见，避免空白或误操作验收。');
+      return;
+    }
     const trialMetrics: TrialThermalMetrics = {};
     if (exhaustTempC.trim()) trialMetrics.exhaustTempC = Number(exhaustTempC);
     if (pmaxBar.trim()) trialMetrics.pmaxBar = Number(pmaxBar);
@@ -321,8 +382,8 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     const res = acceptWorkOrder(
       order.id,
       hours,
-      satisfactionScore,
-      acceptanceComment,
+      satisfactionScore > 0 ? satisfactionScore : undefined,
+      acceptanceComment.trim(),
       {
         trialMetrics,
         acceptedBySignature:
@@ -733,21 +794,84 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                 </form>
               )}
 
-              {/* 状态 2：已派单 -> 开工前 ISM / LOTO 安全许可强制确认 */}
+              {/* 状态 2：已派单 -> 开工前 ISM / LOTO 安全许可强制确认 + 改派入口 */}
               {order.status === '已派单' && (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-2 text-slate-700">
-                    <span>已派承修人：</span>
-                    <strong className="text-navy-900">{order.assigneeName}</strong>
-                    {order.assigneeSkillLevel && (
-                      <SkillLevelBadge level={order.assigneeSkillLevel} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>已派承修人：</span>
+                      <strong className="text-navy-900">{order.assigneeName}</strong>
+                      {order.assigneeSkillLevel && (
+                        <SkillLevelBadge level={order.assigneeSkillLevel} />
+                      )}
+                      <span className="text-slate-400">
+                        （派工时间：{order.dispatchedAt}）
+                      </span>
+                    </div>
+                    {canDispatch && (
+                      <button
+                        type="button"
+                        data-testid="btn-toggle-reassign"
+                        onClick={() => setShowReassign((v) => !v)}
+                        className="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 text-[11px] font-semibold"
+                      >
+                        {showReassign ? '收起改派' : '改派承修人'}
+                      </button>
                     )}
-                    <span className="text-slate-400">
-                      （派工时间：{order.dispatchedAt}）
-                    </span>
                   </div>
 
-                  {(!canStart || isTechNotOwner) && (
+                  {showReassign && canDispatch && (
+                    <form
+                      onSubmit={handleReassign}
+                      data-testid="reassign-form"
+                      className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-2.5"
+                    >
+                      <div className="font-semibold text-sky-900">
+                        改派承修人（换班 / 误派纠偏 · 记录完整审计日志）
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <select
+                          aria-label="选择改派承修人"
+                          value={reassignTargetId}
+                          onChange={(e) => setReassignTargetId(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                        >
+                          <option value="">-- 选择新承修人 --</option>
+                          {dispatchPool.eligible
+                            .filter((p) => p.id !== order.assigneeId)
+                            .map((tech) => (
+                              <option key={tech.id} value={tech.id}>
+                                {tech.name}【{tech.skillLevel}·{tech.jobTitle}】
+                              </option>
+                            ))}
+                        </select>
+                        <input
+                          value={reassignReason}
+                          onChange={(e) => setReassignReason(e.target.value)}
+                          placeholder="改派原因 *（如：原承修人交接班 / 误派）"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowReassign(false)}
+                          className="px-3 py-1 rounded-lg border border-slate-300 bg-white text-slate-600"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="submit"
+                          data-testid="btn-confirm-reassign"
+                          className="px-3.5 py-1 rounded-lg bg-sky-700 text-white font-semibold hover:bg-sky-600"
+                        >
+                          确认改派
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {(!canStart || isNotAssignedOwner) && (
                     <div className="rounded-lg bg-slate-100 border border-slate-200 p-2.5 text-slate-600 flex items-center gap-2">
                       <Lock className="w-4 h-4 text-slate-400 shrink-0" />
                       {!canStart
@@ -785,7 +909,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                             <input
                               type="checkbox"
                               data-testid={`loto-check-${idx}`}
-                              disabled={!canStart || isTechNotOwner}
+                              disabled={!canStart || isNotAssignedOwner}
                               checked={checked}
                               onChange={() => toggleLotoItem(item)}
                               className="rounded border-slate-300 text-emerald-600"
@@ -798,7 +922,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                   </div>
 
                   <input
-                    disabled={!canStart || isTechNotOwner}
+                    disabled={!canStart || isNotAssignedOwner}
                     value={startComment}
                     onChange={(e) => setStartComment(e.target.value)}
                     placeholder="开工备注（选填）：如已抵达主机舱并完成吊缸工具准备"
@@ -813,10 +937,10 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                     <button
                       type="button"
                       data-testid="btn-start-repair"
-                      disabled={!canStart || isTechNotOwner || !allLotoChecked}
+                      disabled={!canStart || isNotAssignedOwner || !allLotoChecked}
                       onClick={handleStartRepair}
                       className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold ${
-                        canStart && !isTechNotOwner && allLotoChecked
+                        canStart && !isNotAssignedOwner && allLotoChecked
                           ? 'bg-indigo-700 text-white hover:bg-indigo-600'
                           : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                       }`}
@@ -828,69 +952,173 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                 </div>
               )}
 
-              {/* 状态 3：维修中 -> 完工提请试车 */}
+              {/* 状态 3：维修中 -> 完工提请试车（保留多轮返修记录与累计工时 + 改派入口） */}
               {order.status === '维修中' && (
-                <form onSubmit={handleSubmitTest} className="space-y-3">
-                  {(!canSubmitTest || isTechNotOwner) && (
-                    <div className="rounded-lg bg-slate-100 border border-slate-200 p-2.5 text-slate-600 flex items-center gap-2">
-                      <Lock className="w-4 h-4 text-slate-400 shrink-0" />
-                      {!canSubmitTest
-                        ? getPermissionDenyReason(currentUser, 'submit_test')
-                        : `仅承修人【${order.assigneeName}】或系统管理员可完工提请试车。`}
+                <div className="space-y-3">
+                  {canDispatch && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-500">
+                        当前承修人：<strong>{order.assigneeName}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="btn-toggle-reassign"
+                        onClick={() => setShowReassign((v) => !v)}
+                        className="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 text-[11px] font-semibold"
+                      >
+                        {showReassign ? '收起改派' : '换班改派承修人'}
+                      </button>
                     </div>
                   )}
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                    <div className="sm:col-span-3">
-                      <label
-                        htmlFor="repair-record"
-                        className="block font-semibold text-slate-700 mb-1"
-                      >
-                        维修过程记录与换件说明 *
-                      </label>
-                      <textarea
-                        id="repair-record"
-                        rows={2}
-                        disabled={!canSubmitTest || isTechNotOwner}
-                        value={repairRecord}
-                        onChange={(e) => setRepairRecord(e.target.value)}
-                        placeholder="记录拆检发现、更换备件编号及复装静态校验数据..."
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="repair-hours"
-                        className="block font-semibold text-slate-700 mb-1"
-                      >
-                        实际修复工时 (h) *
-                      </label>
-                      <input
-                        id="repair-hours"
-                        type="number"
-                        step="0.5"
-                        min="0.5"
-                        disabled={!canSubmitTest || isTechNotOwner}
-                        value={repairHours}
-                        onChange={(e) => setRepairHours(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={!canSubmitTest || isTechNotOwner}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold ${
-                        canSubmitTest && !isTechNotOwner
-                          ? 'bg-purple-700 text-white hover:bg-purple-600'
-                          : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      }`}
+
+                  {showReassign && canDispatch && (
+                    <form
+                      onSubmit={handleReassign}
+                      data-testid="reassign-form"
+                      className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-2.5"
                     >
-                      完工提请试车（维修中 → 试车中）
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </form>
+                      <div className="font-semibold text-sky-900">
+                        维修中换班改派承修人
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <select
+                          aria-label="选择改派承修人"
+                          value={reassignTargetId}
+                          onChange={(e) => setReassignTargetId(e.target.value)}
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                        >
+                          <option value="">-- 选择接班承修人 --</option>
+                          {dispatchPool.eligible
+                            .filter((p) => p.id !== order.assigneeId)
+                            .map((tech) => (
+                              <option key={tech.id} value={tech.id}>
+                                {tech.name}【{tech.skillLevel}·{tech.jobTitle}】
+                              </option>
+                            ))}
+                        </select>
+                        <input
+                          value={reassignReason}
+                          onChange={(e) => setReassignReason(e.target.value)}
+                          placeholder="改派原因 *（如：班组换班交接）"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowReassign(false)}
+                          className="px-3 py-1 rounded-lg border border-slate-300 bg-white text-slate-600"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="submit"
+                          data-testid="btn-confirm-reassign"
+                          className="px-3.5 py-1 rounded-lg bg-sky-700 text-white font-semibold hover:bg-sky-600"
+                        >
+                          确认改派
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {priorRounds.length > 0 && (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 space-y-1.5 text-[11px] text-indigo-950">
+                      <div className="font-bold flex items-center justify-between">
+                        <span>
+                          历史维修轮次档案（前 {priorRounds.length} 轮累计{' '}
+                          {priorTotalHours} h，本轮工时将自动累加）
+                        </span>
+                        <span className="font-mono text-indigo-700">
+                          预计提交后总计：
+                          {(
+                            priorTotalHours +
+                            (Number(repairHours) > 0 ? Number(repairHours) : 0)
+                          ).toFixed(1)}{' '}
+                          h
+                        </span>
+                      </div>
+                      {priorRounds.map((r) => (
+                        <div
+                          key={r.round}
+                          className="bg-white/80 rounded px-2.5 py-1.5 border border-indigo-100 break-words"
+                        >
+                          <strong>
+                            第 {r.round} 轮（{r.hours}h · {r.operatorName} ·{' '}
+                            {r.recordedAt}）：
+                          </strong>
+                          {r.record}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSubmitTest} className="space-y-3">
+                    {(!canSubmitTest || isNotAssignedOwner) && (
+                      <div className="rounded-lg bg-slate-100 border border-slate-200 p-2.5 text-slate-600 flex items-center gap-2">
+                        <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                        {!canSubmitTest
+                          ? getPermissionDenyReason(currentUser, 'submit_test')
+                          : `仅承修人【${order.assigneeName}】或系统管理员可完工提请试车。`}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                      <div className="sm:col-span-3">
+                        <label
+                          htmlFor="repair-record"
+                          className="block font-semibold text-slate-700 mb-1"
+                        >
+                          {priorRounds.length > 0
+                            ? `第 ${priorRounds.length + 1} 轮返修过程记录与整改说明 *`
+                            : '维修过程记录与换件说明 *'}
+                        </label>
+                        <textarea
+                          id="repair-record"
+                          rows={2}
+                          disabled={!canSubmitTest || isNotAssignedOwner}
+                          value={repairRecord}
+                          onChange={(e) => setRepairRecord(e.target.value)}
+                          placeholder="记录本轮拆检发现、更换备件编号及复装静态校验数据..."
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="repair-hours"
+                          className="block font-semibold text-slate-700 mb-1"
+                        >
+                          {priorRounds.length > 0
+                            ? '本轮新增工时 (h) *'
+                            : '本轮实际工时 (h) *'}
+                        </label>
+                        <input
+                          id="repair-hours"
+                          type="number"
+                          step="0.5"
+                          min="0.5"
+                          disabled={!canSubmitTest || isNotAssignedOwner}
+                          value={repairHours}
+                          onChange={(e) => setRepairHours(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={!canSubmitTest || isNotAssignedOwner}
+                        className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-semibold ${
+                          canSubmitTest && !isNotAssignedOwner
+                            ? 'bg-purple-700 text-white hover:bg-purple-600'
+                            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        }`}
+                      >
+                        完工提请试车（维修中 → 试车中）
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </form>
+                </div>
               )}
 
               {/* 状态 4：试车中 -> 职责分离 + 结构化热工参数 + 备件联动扣减 + 电子签字 */}
@@ -933,7 +1161,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                             htmlFor="accept-hours"
                             className="block font-medium text-slate-700 mb-1"
                           >
-                            核定修复时长 (h) *
+                            累计核定修复时长 (h) *
                           </label>
                           <input
                             id="accept-hours"
@@ -945,16 +1173,24 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                             onChange={(e) => setAcceptHours(e.target.value)}
                             className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white disabled:bg-slate-100"
                           />
+                          {priorTotalHours > 0 &&
+                            Number(acceptHours) > 0 &&
+                            Number(acceptHours) < priorTotalHours && (
+                              <div className="text-[10px] text-amber-700 mt-0.5">
+                                提示：低于历轮累计申报工时（{priorTotalHours}h），请核对是否漏计返修工时
+                              </div>
+                            )}
                         </div>
                         <div>
                           <label className="block font-medium text-slate-700 mb-1">
-                            客户/船方满意度评分 *
+                            客户/船方满意度评分（选填 · 初始留空）
                           </label>
-                          <div className="flex items-center gap-1 py-1">
+                          <div className="flex items-center gap-1 py-1 flex-wrap">
                             {[1, 2, 3, 4, 5].map((star) => (
                               <button
                                 key={star}
                                 type="button"
+                                data-testid={`accept-star-${star}`}
                                 disabled={!canAccept || isSelfAcceptance}
                                 onClick={() => setSatisfactionScore(star)}
                                 className="disabled:opacity-40"
@@ -970,8 +1206,21 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                               </button>
                             ))}
                             <span className="ml-1 font-bold text-amber-700">
-                              {satisfactionScore} 分
+                              {satisfactionScore > 0
+                                ? `${satisfactionScore} 分`
+                                : '未评价'}
                             </span>
+                            {satisfactionScore > 0 &&
+                              canAccept &&
+                              !isSelfAcceptance && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSatisfactionScore(0)}
+                                  className="text-[10px] text-slate-400 hover:text-slate-700 underline ml-1"
+                                >
+                                  清除
+                                </button>
+                              )}
                           </div>
                         </div>
                       </div>
@@ -1064,9 +1313,14 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                               >
                                 <span className="text-slate-700 truncate">
                                   {sp.partName} ({sp.partCode})
-                                  {catItem && (
+                                  {catItem ? (
                                     <span className="text-slate-400 ml-1">
-                                      当前库存 {catItem.stockQuantity} {catItem.unit}
+                                      当前库存 {catItem.stockQuantity}{' '}
+                                      {catItem.unit}
+                                    </span>
+                                  ) : (
+                                    <span className="ml-1 px-1 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">
+                                      待核实（台账外编码）
                                     </span>
                                   )}
                                 </span>
@@ -1110,13 +1364,19 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                           />
                         </div>
                         <div>
-                          <label className="block font-medium text-slate-700 mb-1">
-                            试车验收意见
+                          <label
+                            htmlFor="acceptance-comment-input"
+                            className="block font-medium text-slate-700 mb-1"
+                          >
+                            试车验收意见 *（逐单核实填写）
                           </label>
                           <input
+                            id="acceptance-comment-input"
+                            data-testid="input-acceptance-comment"
                             disabled={!canAccept || isSelfAcceptance}
                             value={acceptanceComment}
                             onChange={(e) => setAcceptanceComment(e.target.value)}
+                            placeholder="如：负荷试车各缸排温与滑油压达标，同意验收闭环"
                             className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white disabled:bg-slate-100"
                           />
                         </div>
@@ -1193,7 +1453,9 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                     <div>
                       <div className="text-emerald-700 text-[11px]">船方/客户满意度</div>
                       <div className="text-lg font-bold font-mono mt-0.5">
-                        {order.satisfactionScore ?? 5} / 5.0 分
+                        {order.satisfactionScore
+                          ? `${order.satisfactionScore} / 5.0 分`
+                          : '未评价'}
                       </div>
                     </div>
                     <div>

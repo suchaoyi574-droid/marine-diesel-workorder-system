@@ -87,7 +87,7 @@ export interface SparePartItem {
   spec: string;
   quantity: number;
   unit: string;
-  stockStatus: '充足' | '偏低' | '缺货';
+  stockStatus: '充足' | '偏低' | '缺货' | '待核实';
 }
 
 export interface SparePartCatalogItem {
@@ -150,6 +150,15 @@ export interface TrialThermalMetrics {
   lubeOilTempC?: number;
 }
 
+export interface RepairRoundEntry {
+  round: number;
+  recordedAt: string;
+  operatorId: string;
+  operatorName: string;
+  hours: number;
+  record: string;
+}
+
 export interface WorkOrder {
   id: string;
   /** 字段1: 工单编号 */
@@ -177,6 +186,8 @@ export interface WorkOrder {
   priority: Priority;
   /** 字段10: 报修人与要求完成时间 */
   reportedBy: string;
+  /** 建单人账号 ID（精确区分代报人与班组文案，避免「我报修的」误匹配） */
+  createdByUserId?: string;
   planCompleteTime: string;
 
   /** 状态机与流转考核字段 */
@@ -193,6 +204,8 @@ export interface WorkOrder {
   submittedForTestAt?: string;
   acceptedAt?: string;
   repairRecord?: string;
+  /** 历次维修（含试车回退返修）每轮工时与详细说明档案 */
+  repairRounds?: RepairRoundEntry[];
   repairHours?: number;
   /** 试车验收结构化热工参数 */
   trialMetrics?: TrialThermalMetrics;

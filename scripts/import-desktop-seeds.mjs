@@ -131,7 +131,7 @@ const spareCatalog = rawSpare.map((r) => ({
 
 const engineById = new Map(engines.map((e) => [e.id, e]));
 
-function findMatchingSpare(engineName, componentName, faultLevel) {
+function findMatchingSpare(engineName, componentName, faultLevel, compCode) {
   const stockLabel = (qty) => (qty <= 3 ? '偏低' : '充足');
 
   // 初级（密封渗漏）优先匹配密封垫片/滤芯/密封圈
@@ -242,15 +242,18 @@ function findMatchingSpare(engineName, componentName, faultLevel) {
       : componentName.endsWith('组件')
         ? `${cleanCompBase}维修包`
         : `${componentName}维修组件`;
+  const traceableCode = compCode
+    ? `SP-EXT-${compCode}`
+    : `SP-EXT-${engineName.slice(0, 3).toUpperCase()}`;
 
   return [
     {
-      partCode: `SP-${engineName.slice(0, 3).toUpperCase()}-ASM`,
+      partCode: traceableCode,
       partName: fallbackPartName,
-      spec: `${engineName} 专用标准件`,
+      spec: `${engineName} 专用标准件（需核实备件库编码）`,
       quantity: 1,
       unit: '套',
-      stockStatus: faultLevel === '高级' ? '偏低' : '充足',
+      stockStatus: '待核实',
     },
     {
       partCode: gsk.partCode,
@@ -274,7 +277,12 @@ const components = rawPart.map((r) => {
     : isInjector
       ? Math.min(5200, engHours % 6000 || 4400)
       : Math.min(serviceLifeHours - 1200, engHours);
-  const matched = findMatchingSpare(eng?.name || '', r['部件名称'], '中级');
+  const matched = findMatchingSpare(
+    eng?.name || '',
+    r['部件名称'],
+    '中级',
+    r['部件编号']
+  );
   return {
     id: r['部件编号'],
     engineId: r['所属设备编号'],
@@ -389,7 +397,12 @@ const faults = rawFault.map((r) => {
   const level = r['难度等级'];
   const compName = cmp?.name || r['所属部件编号'];
   const estHours = level === '初级' ? 2.5 : level === '中级' ? 5.0 : 10.0;
-  const spareParts = findMatchingSpare(eng?.name || '', compName, level);
+  const spareParts = findMatchingSpare(
+    eng?.name || '',
+    compName,
+    level,
+    cmp?.code || r['所属部件编号']
+  );
   const profile = REALISTIC_FAULT_PROFILES[compName]?.[level];
   const faultName = profile?.name || r['故障类型'];
   const symptomSummary = profile

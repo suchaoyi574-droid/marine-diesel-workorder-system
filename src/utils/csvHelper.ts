@@ -416,47 +416,145 @@ export function importWorkOrdersFromCsv(
   components: EquipmentComponent[],
   faults: FaultDefinition[],
   personnel: Personnel[]
-): { imported: WorkOrder[]; errors: string[] } {
+): {
+  imported: WorkOrder[];
+  errors: string[];
+  duplicateInFileCount: number;
+} {
   const imported: WorkOrder[] = [];
   const errors: string[] = [];
+  let duplicateInFileCount = 0;
+
+  if (!records || records.length === 0) {
+    return {
+      imported: [],
+      errors: ['CSV 文件中没有可解析的工单数据行。'],
+      duplicateInFileCount: 0,
+    };
+  }
+
+  // 严格表头校验：禁止“序号、备注”等无关错表通过校验并覆盖工单表
+  const headers = Object.keys(records[0] || {});
+  const hasOrderNoCol = headers.includes('工单编号');
+  const hasEngineCol =
+    headers.includes('整机ID') || headers.includes('整机型号');
+  const hasFaultCol =
+    headers.includes('故障ID') ||
+    headers.includes('故障名称') ||
+    headers.includes('故障描述');
+
+  if (!hasEngineCol || (!hasOrderNoCol && !hasFaultCol)) {
+    return {
+      imported: [],
+      errors: [
+        'CSV 表头校验失败：缺少维修工单必需字段（须至少包含「整机ID/整机型号」以及「工单编号」或「故障ID/故障名称/故障描述」列），已拦截并拒绝导入！',
+      ],
+      duplicateInFileCount: 0,
+    };
+  }
+
   const now = formatTimestamp();
+  const seenOrderNos = new Set<string>();
 
   records.forEach((row, index) => {
     const lineNo = index + 2;
-    const orderNo = row['工单编号'] || `WO-IMP-${Date.now()}-${index + 1}`;
-    const engineId =
-      row['整机ID'] ||
-      engines.find((e) => e.name === row['整机型号'])?.id ||
-      engines[0]?.id;
-    const systemId =
-      row['一级系统ID'] ||
-      systems.find(
-        (s) => s.engineId === engineId && s.name === row['一级系统']
-      )?.id ||
-      systems.find((s) => s.engineId === engineId)?.id;
-    const componentId =
-      row['二级部件ID'] ||
-      components.find(
-        (c) => c.systemId === systemId && c.name === row['二级部件']
-      )?.id ||
-      components.find((c) => c.systemId === systemId)?.id;
-    const matchedFault =
-      faults.find((f) => f.id === row['故障ID']) ||
-      faults.find((f) => f.faultName === row['故障名称']) ||
-      faults.find((f) => cMatch(f, componentId));
+    const rawOrderNo = (row['工单编号'] || '').trim();
+    const orderNo = rawOrderNo || `WO-IMP-${Date.now()}-${index + 1}`;
 
-    if (!engineId || !systemId || !componentId) {
-      errors.push(`第 ${lineNo} 行（${orderNo}）：无法匹配有效的整机/系统/部件编号，已跳过。`);
+    if (seenOrderNos.has(orderNo)) {
+      duplicateInFileCount += 1;
+      errors.push(
+        `第 ${lineNo} 行：同一 CSV 文件内存在重复工单编号【${orderNo}】，已拒绝。`
+      );
       return;
     }
 
-    const status = VALID_STATUSES.includes(row['工单状态'] as WorkOrderStatus)
-      ? (row['工单状态'] as WorkOrderStatus)
+    // 严格设备层级匹配：禁止在找不到关联时静默回退到第一台主机/部件
+    const engine =
+      (row['整机ID']
+        ? engines.find((e) => e.id === row['整机ID'].trim())
+        : undefined) ||
+      (row['整机型号']
+        ? engines.find((e) => e.name === row['整机型号'].trim())
+        : undefined);
+    if (!engine) {
+      errors.push(
+        `第 ${lineNo} 行（${orderNo}）：整机「${row['整机ID'] || row['整机型号'] || '空'}」在设备台账中不存在，已拒绝。`
+      );
+      return;
+    }
+
+    const system =
+      (row['一级系统ID']
+        ? systems.find(
+            (s) => s.id === row['一级系统ID'].trim() && s.engineId === engine.id
+          )
+        : undefined) ||
+      (row['一级系统']
+        ? systems.find(
+            (s) =>
+              s.engineId === engine.id && s.name === row['一级系统'].trim()
+          )
+        : undefined);
+    if (!system) {
+      errors.push(
+        `第 ${lineNo} 行（${orderNo}）：一级系统「${row['一级系统ID'] || row['一级系统'] || '空'}」不属于整机【${engine.name}】，已拒绝。`
+      );
+      return;
+    }
+
+    const component =
+      (row['二级部件ID']
+        ? components.find(
+            (c) =>
+              c.id === row['二级部件ID'].trim() && c.systemId === system.id
+          )
+        : undefined) ||
+      (row['二级部件']
+        ? components.find(
+            (c) =>
+              c.systemId === system.id && c.name === row['二级部件'].trim()
+          )
+        : undefined);
+    if (!component) {
+      errors.push(
+        `第 ${lineNo} 行（${orderNo}）：二级部件「${row['二级部件ID'] || row['二级部件'] || '空'}」不属于系统【${system.name}】，已拒绝。`
+      );
+      return;
+    }
+
+    const matchedFault =
+      (row['故障ID']
+        ? faults.find((f) => f.id === row['故障ID'].trim())
+        : undefined) ||
+      (row['故障名称']
+        ? faults.find(
+            (f) =>
+              f.componentId === component.id &&
+              f.faultName === row['故障名称'].trim()
+          ) || faults.find((f) => f.faultName === row['故障名称'].trim())
+        : undefined);
+    if (!matchedFault) {
+      errors.push(
+        `第 ${lineNo} 行（${orderNo}）：故障「${row['故障ID'] || row['故障名称'] || '空'}」无法匹配有效标准故障条目，已拒绝。`
+      );
+      return;
+    }
+
+    const rawStatus = (row['工单状态'] || '').trim();
+    if (rawStatus && !VALID_STATUSES.includes(rawStatus as WorkOrderStatus)) {
+      errors.push(
+        `第 ${lineNo} 行（${orderNo}）：工单状态「${rawStatus}」非法（仅允许 待派单/已派单/维修中/试车中/已验收），已拒绝。`
+      );
+      return;
+    }
+    const status: WorkOrderStatus = rawStatus
+      ? (rawStatus as WorkOrderStatus)
       : '待派单';
 
     const faultLevel = VALID_LEVELS.includes(row['故障等级'] as FaultLevel)
       ? (row['故障等级'] as FaultLevel)
-      : matchedFault?.faultLevel || '初级';
+      : matchedFault.faultLevel;
 
     const priority = VALID_PRIORITIES.includes(row['紧急程度'] as Priority)
       ? (row['紧急程度'] as Priority)
@@ -469,21 +567,28 @@ export function importWorkOrdersFromCsv(
     const repairHoursRaw = Number(row['实际修复工时(h)']);
     const satRaw = Number(row['客户满意度(1-5)']);
     const rollbackRaw = Number(row['试车回退次数']);
+    const rhRaw = Number(row['报修时运行小时(RH)']);
+
+    seenOrderNos.add(orderNo);
 
     const order: WorkOrder = {
       id: `WO-IMP-${Date.now()}-${index}`,
       orderNo,
-      engineId,
-      systemId,
-      componentId,
-      faultId: matchedFault?.id || row['故障ID'] || 'FLT-001',
+      engineId: engine.id,
+      systemId: system.id,
+      componentId: component.id,
+      cylinderUnit: row['缸号/单元位置']?.trim() || undefined,
+      engineRunningHours:
+        row['报修时运行小时(RH)']?.trim() && !Number.isNaN(rhRaw) && rhRaw >= 0
+          ? rhRaw
+          : undefined,
+      faultId: matchedFault.id,
       faultLevel,
       sparePartsHint:
-        row['备件提示'] ||
-        (matchedFault ? formatSparePartsText(matchedFault.spareParts) : '待现场核定'),
-      spareParts: matchedFault?.spareParts || [],
+        row['备件提示'] || formatSparePartsText(matchedFault.spareParts),
+      spareParts: matchedFault.spareParts || [],
       faultDescription:
-        row['故障描述'] || matchedFault?.symptomSummary || 'CSV导入工单记录',
+        row['故障描述'] || matchedFault.symptomSummary || 'CSV导入工单记录',
       priority,
       reportedBy: row['报修人'] || 'CSV批量导入',
       planCompleteTime: row['要求完成时间'] || now,
@@ -525,11 +630,7 @@ export function importWorkOrdersFromCsv(
     imported.push(order);
   });
 
-  return { imported, errors };
-}
-
-function cMatch(fault: FaultDefinition, componentId: string | undefined) {
-  return Boolean(componentId && fault.componentId === componentId);
+  return { imported, errors, duplicateInFileCount };
 }
 
 export function importFaultsFromCsv(
@@ -537,38 +638,90 @@ export function importFaultsFromCsv(
   engines: EngineModel[],
   systems: EquipmentSystem[],
   components: EquipmentComponent[]
-): { imported: FaultDefinition[]; errors: string[] } {
+): { imported: FaultDefinition[]; errors: string[]; duplicateInFileCount: number } {
   const imported: FaultDefinition[] = [];
   const errors: string[] = [];
+  let duplicateInFileCount = 0;
+
+  if (!records || records.length === 0) {
+    return {
+      imported: [],
+      errors: ['CSV 文件没有有效故障数据行。'],
+      duplicateInFileCount: 0,
+    };
+  }
+
+  const headers = Object.keys(records[0] || {});
+  if (!headers.includes('故障名称')) {
+    return {
+      imported: [],
+      errors: ['CSV 表头校验失败：缺少必填列「故障名称」，已拒绝导入。'],
+      duplicateInFileCount: 0,
+    };
+  }
+
+  const seenCodes = new Set<string>();
 
   records.forEach((row, index) => {
     const lineNo = index + 2;
-    const faultName = row['故障名称'];
+    const faultName = (row['故障名称'] || '').trim();
     if (!faultName) {
       errors.push(`第 ${lineNo} 行缺少「故障名称」，已跳过。`);
       return;
     }
 
-    const engineId =
-      row['整机ID'] ||
-      engines.find((e) => e.name === row['整机名称'])?.id ||
-      engines[0]?.id;
-    const systemId =
-      row['一级系统ID'] ||
-      systems.find((s) => s.engineId === engineId && s.name === row['一级系统'])
-        ?.id ||
-      systems.find((s) => s.engineId === engineId)?.id;
-    const componentId =
-      row['二级部件ID'] ||
-      components.find(
-        (c) => c.systemId === systemId && c.name === row['二级部件']
-      )?.id ||
-      components.find((c) => c.systemId === systemId)?.id;
-
-    if (!engineId || !systemId || !componentId) {
-      errors.push(`第 ${lineNo} 行（${faultName}）设备关联缺失，已跳过。`);
+    const code =
+      (row['故障编码'] || '').trim() ||
+      `F-IMP-${String(index + 1).padStart(3, '0')}`;
+    if (seenCodes.has(code)) {
+      duplicateInFileCount += 1;
+      errors.push(`第 ${lineNo} 行存在文件内重复故障编码【${code}】，已拒绝。`);
       return;
     }
+
+    const engine =
+      (row['整机ID']
+        ? engines.find((e) => e.id === row['整机ID'].trim())
+        : undefined) ||
+      (row['整机名称']
+        ? engines.find((e) => e.name === row['整机名称'].trim())
+        : undefined);
+    const system = engine
+      ? (row['一级系统ID']
+          ? systems.find(
+              (s) => s.id === row['一级系统ID'].trim() && s.engineId === engine.id
+            )
+          : undefined) ||
+        (row['一级系统']
+          ? systems.find(
+              (s) =>
+                s.engineId === engine.id && s.name === row['一级系统'].trim()
+            )
+          : undefined)
+      : undefined;
+    const component = system
+      ? (row['二级部件ID']
+          ? components.find(
+              (c) =>
+                c.id === row['二级部件ID'].trim() && c.systemId === system.id
+            )
+          : undefined) ||
+        (row['二级部件']
+          ? components.find(
+              (c) =>
+                c.systemId === system.id && c.name === row['二级部件'].trim()
+            )
+          : undefined)
+      : undefined;
+
+    if (!engine || !system || !component) {
+      errors.push(
+        `第 ${lineNo} 行（${faultName}）整机/一级系统/二级部件层级关联缺失或不匹配，已跳过。`
+      );
+      return;
+    }
+
+    seenCodes.add(code);
 
     const faultLevel = VALID_LEVELS.includes(row['故障等级'] as FaultLevel)
       ? (row['故障等级'] as FaultLevel)
@@ -577,48 +730,85 @@ export function importFaultsFromCsv(
     const spareRaw = row['备件提示'] || '';
 
     const spareParts: SparePartItem[] = spareRaw
-      ? spareRaw.split(/[;；]/).filter(Boolean).map((partStr, idx) => ({
-          partCode: `SP-IMP-${index + 1}-${idx + 1}`,
-          partName: partStr.trim(),
-          spec: '标准船用备件',
-          quantity: 1,
-          unit: '套',
-          stockStatus: '充足',
-        }))
+      ? spareRaw
+          .split(/[;；]/)
+          .filter(Boolean)
+          .map((partStr, idx) => {
+            const codeMatch = partStr.match(/\(([^)]+)\)/);
+            return {
+              partCode: codeMatch?.[1]?.trim() || `SP-IMP-${index + 1}-${idx + 1}`,
+              partName: partStr.replace(/\([^)]*\).*$/, '').trim() || partStr.trim(),
+              spec: '标准船用备件',
+              quantity: 1,
+              unit: '套',
+              stockStatus: '待核实',
+            };
+          })
       : [];
 
     imported.push({
       id: row['故障ID'] || `FLT-IMP-${Date.now()}-${index}`,
-      code: row['故障编码'] || `F-IMP-${String(index + 1).padStart(3, '0')}`,
-      engineId,
-      systemId,
-      componentId,
+      code,
+      engineId: engine.id,
+      systemId: system.id,
+      componentId: component.id,
       faultName,
       faultLevel,
       symptomSummary: row['典型现象'] || faultName,
       possibleCauses: row['可能原因'] || '待进一步拆检确认',
-      troubleshootingSteps: row['标准排查步骤'] || '参照主机维修手册标准工序排查。',
+      troubleshootingSteps:
+        row['标准排查步骤'] || '参照主机维修手册标准工序排查。',
       estimatedHours: !Number.isNaN(estHours) && estHours > 0 ? estHours : 2,
       spareParts,
     });
   });
 
-  return { imported, errors };
+  return { imported, errors, duplicateInFileCount };
 }
 
 export function importPersonnelFromCsv(
   records: Record<string, string>[]
-): { imported: Personnel[]; errors: string[] } {
+): { imported: Personnel[]; errors: string[]; duplicateInFileCount: number } {
   const imported: Personnel[] = [];
   const errors: string[] = [];
+  let duplicateInFileCount = 0;
+
+  if (!records || records.length === 0) {
+    return {
+      imported: [],
+      errors: ['CSV 文件没有有效人员数据行。'],
+      duplicateInFileCount: 0,
+    };
+  }
+
+  const headers = Object.keys(records[0] || {});
+  if (!headers.includes('姓名')) {
+    return {
+      imported: [],
+      errors: ['CSV 表头校验失败：缺少必填列「姓名」，已拒绝导入。'],
+      duplicateInFileCount: 0,
+    };
+  }
+
+  const seenEmpNos = new Set<string>();
 
   records.forEach((row, index) => {
     const lineNo = index + 2;
-    const name = row['姓名'];
+    const name = (row['姓名'] || '').trim();
     if (!name) {
       errors.push(`第 ${lineNo} 行缺少「姓名」，已跳过。`);
       return;
     }
+    const employeeNo =
+      (row['工号'] || '').trim() ||
+      `MD-IMP-${String(index + 1).padStart(3, '0')}`;
+    if (seenEmpNos.has(employeeNo)) {
+      duplicateInFileCount += 1;
+      errors.push(`第 ${lineNo} 行存在重复工号【${employeeNo}】，已拒绝。`);
+      return;
+    }
+    seenEmpNos.add(employeeNo);
+
     const rawRole = row['角色代码'] as UserRole;
     const role: UserRole =
       rawRole === 'admin' || rawRole === 'supervisor' || rawRole === 'technician'
@@ -630,7 +820,11 @@ export function importPersonnelFromCsv(
             : 'technician';
 
     const roleLabel =
-      role === 'admin' ? '系统管理员' : role === 'supervisor' ? '维修主管' : '维修人员';
+      role === 'admin'
+        ? '系统管理员'
+        : role === 'supervisor'
+          ? '维修主管'
+          : '维修人员';
     const skillLevel: SkillLevel = VALID_LEVELS.includes(
       (row['派工资质等级'] || row['技能等级']) as SkillLevel
     )
@@ -639,7 +833,7 @@ export function importPersonnelFromCsv(
 
     imported.push({
       id: row['人员ID'] || row['工号'] || `USR-IMP-${Date.now()}-${index}`,
-      employeeNo: row['工号'] || `MD-IMP-${String(index + 1).padStart(3, '0')}`,
+      employeeNo,
       name,
       role,
       roleLabel,
@@ -652,15 +846,17 @@ export function importPersonnelFromCsv(
     });
   });
 
-  return { imported, errors };
+  return { imported, errors, duplicateInFileCount };
 }
 
 export function validateBackupJson(
   rawText: string
-): { valid: true; payload: SystemBackupPayload } | { valid: false; error: string } {
+):
+  | { valid: true; payload: SystemBackupPayload; warnings: string[] }
+  | { valid: false; error: string } {
   try {
     const parsed = JSON.parse(rawText) as Partial<SystemBackupPayload>;
-    if (!parsed || typeof parsed !== 'object') {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return { valid: false, error: 'JSON 根节点格式无效。' };
     }
     if (
@@ -678,8 +874,155 @@ export function validateBackupJson(
       };
     }
 
+    // 逐项校验核心数据结构与跨表引用完整性（拦截空对象 [{}] 与非法状态）
+    const engineIds = new Set<string>();
+    for (let i = 0; i < parsed.engines.length; i += 1) {
+      const e = parsed.engines[i] as Partial<EngineModel> | null;
+      if (!e || typeof e !== 'object' || !e.id || !e.name) {
+        return {
+          valid: false,
+          error: `备份校验失败：engines[${i}] 缺少必需的 id 或 name 字段。`,
+        };
+      }
+      engineIds.add(e.id);
+    }
+
+    const systemIds = new Set<string>();
+    for (let i = 0; i < parsed.systems.length; i += 1) {
+      const s = parsed.systems[i] as Partial<EquipmentSystem> | null;
+      if (!s || typeof s !== 'object' || !s.id || !s.name || !s.engineId) {
+        return {
+          valid: false,
+          error: `备份校验失败：systems[${i}] 缺少 id / name / engineId。`,
+        };
+      }
+      if (!engineIds.has(s.engineId)) {
+        return {
+          valid: false,
+          error: `备份校验失败：systems[${i}] 引用了不存在的整机 ${s.engineId}。`,
+        };
+      }
+      systemIds.add(s.id);
+    }
+
+    const componentIds = new Set<string>();
+    for (let i = 0; i < parsed.components.length; i += 1) {
+      const c = parsed.components[i] as Partial<EquipmentComponent> | null;
+      if (
+        !c ||
+        typeof c !== 'object' ||
+        !c.id ||
+        !c.name ||
+        !c.systemId ||
+        !c.engineId
+      ) {
+        return {
+          valid: false,
+          error: `备份校验失败：components[${i}] 缺少必需字段。`,
+        };
+      }
+      if (!systemIds.has(c.systemId)) {
+        return {
+          valid: false,
+          error: `备份校验失败：components[${i}] 引用了不存在的一级系统 ${c.systemId}。`,
+        };
+      }
+      componentIds.add(c.id);
+    }
+
+    for (let i = 0; i < parsed.faults.length; i += 1) {
+      const f = parsed.faults[i] as Partial<FaultDefinition> | null;
+      if (!f || typeof f !== 'object' || !f.id || !f.faultName || !f.engineId) {
+        return {
+          valid: false,
+          error: `备份校验失败：faults[${i}] 缺少必需字段。`,
+        };
+      }
+    }
+
+    if (parsed.personnel.length === 0) {
+      return {
+        valid: false,
+        error: '备份校验失败：personnel 人员名单不可为空。',
+      };
+    }
+    for (let i = 0; i < parsed.personnel.length; i += 1) {
+      const p = parsed.personnel[i] as Partial<Personnel> | null;
+      if (!p || typeof p !== 'object' || !p.id || !p.name || !p.role) {
+        return {
+          valid: false,
+          error: `备份校验失败：personnel[${i}] 缺少 id / name / role。`,
+        };
+      }
+    }
+
+    const seenWoIds = new Set<string>();
+    for (let i = 0; i < parsed.workOrders.length; i += 1) {
+      const w = parsed.workOrders[i] as Partial<WorkOrder> | null;
+      if (
+        !w ||
+        typeof w !== 'object' ||
+        !w.id ||
+        !w.orderNo ||
+        !w.engineId ||
+        !w.status
+      ) {
+        return {
+          valid: false,
+          error: `备份校验失败：workOrders[${i}] 缺少 id / orderNo / engineId / status（不可为空对象）。`,
+        };
+      }
+      if (!VALID_STATUSES.includes(w.status as WorkOrderStatus)) {
+        return {
+          valid: false,
+          error: `备份校验失败：workOrders[${i}]（${w.orderNo}）状态「${w.status}」非法。`,
+        };
+      }
+      if (!engineIds.has(w.engineId)) {
+        return {
+          valid: false,
+          error: `备份校验失败：工单 ${w.orderNo} 引用了不存在的整机 ${w.engineId}。`,
+        };
+      }
+      if (seenWoIds.has(w.id)) {
+        return {
+          valid: false,
+          error: `备份校验失败：存在重复工单 ID ${w.id}。`,
+        };
+      }
+      seenWoIds.add(w.id);
+    }
+
+    const warnings: string[] = [];
+    let validatedSpares: SparePartCatalogItem[] | undefined;
+    if (Array.isArray(parsed.spareCatalog)) {
+      for (let i = 0; i < parsed.spareCatalog.length; i += 1) {
+        const sp = parsed.spareCatalog[i] as Partial<SparePartCatalogItem> | null;
+        if (
+          !sp ||
+          typeof sp !== 'object' ||
+          !sp.partCode ||
+          !sp.partName ||
+          typeof sp.stockQuantity !== 'number' ||
+          Number.isNaN(sp.stockQuantity) ||
+          sp.stockQuantity < 0
+        ) {
+          return {
+            valid: false,
+            error: `备份校验失败：spareCatalog[${i}] 备件编码、名称或库存数值无效。`,
+          };
+        }
+      }
+      validatedSpares = parsed.spareCatalog;
+    } else {
+      warnings.push(
+        '该备份文件为旧格式（未包含备件库存表 spareCatalog），恢复后将保留当前系统内的备件库存台账。'
+      );
+    }
+
     return {
       valid: true,
+      warnings,
       payload: {
         schemaVersion: parsed.schemaVersion || '1.0.0',
         systemName: parsed.systemName || '船用柴油机维修工单管理系统',
@@ -688,6 +1031,7 @@ export function validateBackupJson(
         engines: parsed.engines,
         systems: parsed.systems,
         components: parsed.components,
+        spareCatalog: validatedSpares,
         faults: parsed.faults,
         personnel: parsed.personnel,
         workOrders: parsed.workOrders,

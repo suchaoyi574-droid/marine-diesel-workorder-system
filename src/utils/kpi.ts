@@ -154,12 +154,20 @@ export function computeTechnicianWorkload(
               ).toFixed(1)
             )
           : 0;
+      const ratedCompleted = completed.filter(
+        (o) =>
+          typeof o.satisfactionScore === 'number' &&
+          o.satisfactionScore >= 1 &&
+          o.satisfactionScore <= 5
+      );
       const avgSat =
-        completed.length > 0
+        ratedCompleted.length > 0
           ? Number(
               (
-                completed.reduce((s, o) => s + (o.satisfactionScore || 0), 0) /
-                completed.length
+                ratedCompleted.reduce(
+                  (s, o) => s + (o.satisfactionScore || 0),
+                  0
+                ) / ratedCompleted.length
               ).toFixed(1)
             )
           : 0;

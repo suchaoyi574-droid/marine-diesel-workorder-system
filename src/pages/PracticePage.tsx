@@ -146,6 +146,8 @@ export const PracticePage: React.FC = () => {
   const [examIdx, setExamIdx] = useState<number>(0);
   const [examAnswers, setExamAnswers] = useState<Record<string, string[]>>({});
   const [examElapsedSec, setExamElapsedSec] = useState<number>(0);
+  const [examLimitSec, setExamLimitSec] = useState<number>(900);
+  const [showExamSubmitConfirm, setShowExamSubmitConfirm] = useState(false);
   const [examOnlyWrongReview, setExamOnlyWrongReview] = useState(false);
   const [examResult, setExamResult] = useState<{
     summary: ExamAttemptSummary;
@@ -153,10 +155,11 @@ export const PracticePage: React.FC = () => {
       question: PracticeQuestion;
       selectedKeys: string[];
       isCorrect: boolean;
+      isUnanswered: boolean;
     }>;
   } | null>(null);
 
-  // 模拟考核计时器
+  // 限时模拟考核倒计时器（剩余时间实时递减，归零自动交卷）
   useEffect(() => {
     if (examPhase !== 'running') return undefined;
     const timer = window.setInterval(() => {
@@ -164,6 +167,15 @@ export const PracticePage: React.FC = () => {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [examPhase]);
+
+  const examRemainingSec = Math.max(0, examLimitSec - examElapsedSec);
+
+  useEffect(() => {
+    if (examPhase === 'running' && examRemainingSec === 0 && examPaper.length > 0) {
+      executeFinishExam(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examPhase, examRemainingSec]);
 
   const textbookMap = useMemo(
     () => new Map(PRACTICE_TEXTBOOKS.map((b) => [b.id, b])),
@@ -322,6 +334,8 @@ export const PracticePage: React.FC = () => {
     setExamIdx(0);
     setExamAnswers({});
     setExamElapsedSec(0);
+    setExamLimitSec(Math.max(300, paper.length * 90));
+    setShowExamSubmitConfirm(false);
     setExamResult(null);
     setExamOnlyWrongReview(false);
     setExamPhase('running');
@@ -341,24 +355,35 @@ export const PracticePage: React.FC = () => {
     });
   };
 
-  const handleFinishExam = () => {
+  const executeFinishExam = (timedOut = false) => {
+    setShowExamSubmitConfirm(false);
     const res = submitExamPaper({
       progress,
       paperQuestions: examPaper,
       answersMap: examAnswers,
       scopeLabel: examScopeLabel,
       durationSeconds: examElapsedSec,
+      timedOut,
     });
     updateProgress(res.next);
     setExamResult({ summary: res.summary, details: res.details });
     setExamPhase('result');
     pushToast(
       res.summary.passed ? 'success' : 'warning',
-      `模拟考交卷完成：${res.summary.score} 分`,
-      res.summary.passed
-        ? `答对 ${res.summary.correctCount}/${res.summary.totalQuestions} 题，成绩合格！`
-        : `答对 ${res.summary.correctCount}/${res.summary.totalQuestions} 题，错题已自动加入个人错题本`
+      `${timedOut ? '考试时间到已自动交卷' : '模拟考交卷完成'}：${res.summary.score} 分`,
+      `已答 ${res.summary.answeredCount} 题（答对 ${res.summary.correctCount} / 答错 ${res.summary.wrongCount}），未作答 ${res.summary.unansweredCount} 题`
     );
+  };
+
+  const handleFinishExam = () => {
+    const unanswered = examPaper.filter(
+      (q) => (examAnswers[q.id]?.length || 0) === 0
+    ).length;
+    if (unanswered > 0) {
+      setShowExamSubmitConfirm(true);
+      return;
+    }
+    executeFinishExam(false);
   };
 
   const wrongQuestions = useMemo(
@@ -1221,10 +1246,17 @@ export const PracticePage: React.FC = () => {
                   <FileCheck2 className="w-4 h-4 text-sky-300" />
                   <span>{examScopeLabel}</span>
                 </div>
-                <div className="flex items-center gap-4 text-xs">
-                  <span className="inline-flex items-center gap-1 font-mono text-amber-300">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
+                  <span
+                    data-testid="exam-countdown-timer"
+                    className={`inline-flex items-center gap-1 font-mono font-bold px-2 py-0.5 rounded ${
+                      examRemainingSec <= 120
+                        ? 'bg-rose-500/30 text-rose-200 animate-pulse'
+                        : 'bg-white/10 text-amber-300'
+                    }`}
+                  >
                     <Clock className="w-3.5 h-3.5" />
-                    用时 {formatDuration(examElapsedSec)}
+                    剩余 {formatDuration(examRemainingSec)}
                   </span>
                   <span className="text-sky-200 font-mono">
                     已答{' '}
@@ -1244,6 +1276,44 @@ export const PracticePage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* 交卷前未作答提醒确认条 */}
+              {showExamSubmitConfirm && (
+                <div
+                  role="alert"
+                  data-testid="exam-unanswered-confirm"
+                  className="px-5 py-3 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+                >
+                  <div>
+                    <strong>交卷提醒：</strong>您还有{' '}
+                    <strong className="text-rose-700 font-mono">
+                      {
+                        examPaper.filter(
+                          (q) => (examAnswers[q.id]?.length || 0) === 0
+                        ).length
+                      }
+                    </strong>{' '}
+                    题未作答！未作答题目本次记 0 分，且<strong>不会</strong>计入刷题进度或错题本。确认立即交卷吗？
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowExamSubmitConfirm(false)}
+                      className="px-3 py-1 rounded-lg border border-amber-300 bg-white text-amber-900 font-semibold hover:bg-amber-100"
+                    >
+                      继续答题
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="btn-confirm-finish-exam"
+                      onClick={() => executeFinishExam(false)}
+                      className="px-3.5 py-1 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
+                    >
+                      确认交卷
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div className="lg:col-span-8 space-y-4">
@@ -1395,10 +1465,25 @@ export const PracticePage: React.FC = () => {
                       {examResult.summary.passed ? '考核合格' : '未达 80 分合格线'}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-600">
-                    答对 <strong>{examResult.summary.correctCount}</strong> /{' '}
-                    {examResult.summary.totalQuestions} 题 · 用时{' '}
-                    <strong>{formatDuration(examResult.summary.durationSeconds)}</strong>
+                  <div className="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
+                    <span>
+                      已答 <strong>{examResult.summary.answeredCount}</strong> /{' '}
+                      {examResult.summary.totalQuestions} 题
+                    </span>
+                    <span className="text-emerald-700">
+                      答对 <strong>{examResult.summary.correctCount}</strong> 题
+                    </span>
+                    <span className="text-rose-700">
+                      答错 <strong>{examResult.summary.wrongCount}</strong> 题
+                    </span>
+                    <span className="text-slate-500">
+                      未作答 <strong>{examResult.summary.unansweredCount}</strong> 题（不计入刷题进度与错题本）
+                    </span>
+                    <span>
+                      用时{' '}
+                      <strong>{formatDuration(examResult.summary.durationSeconds)}</strong>
+                      {examResult.summary.timedOut ? '（到时自动交卷）' : ''}
+                    </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1447,10 +1532,12 @@ export const PracticePage: React.FC = () => {
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               d.isCorrect
                                 ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-rose-100 text-rose-800'
+                                : d.isUnanswered
+                                  ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                                  : 'bg-rose-100 text-rose-800'
                             }`}
                           >
-                            {d.isCorrect ? '正确' : '错误'}
+                            {d.isCorrect ? '正确' : d.isUnanswered ? '未作答' : '错误'}
                           </span>
                         </div>
                         <div className="text-[11px] text-slate-500">

@@ -2,12 +2,14 @@ import type {
   EngineModel,
   FaultLevel,
   Personnel,
+  RepairRoundEntry,
   SkillLevel,
   StatusLogEntry,
   TrialThermalMetrics,
   WorkOrder,
   WorkOrderStatus,
 } from '../types';
+import { hasPermission } from './rbac';
 
 export const WORK_ORDER_FLOW_STEPS: WorkOrderStatus[] = [
   '待派单',
@@ -137,19 +139,24 @@ export function getEligibleDispatchPersonnel(
   filteredOut: Personnel[];
   ruleSummary: string;
 } {
-  // 派工对象池：全部在岗运维人员（按技能等级与故障等级严格匹配，与 staff.csv 可处理故障等级一致）
-  const activeStaff = personnel.filter((p) => p.active);
-  const eligible = activeStaff.filter((p) =>
+  // 派工对象池：必须同时满足「在岗 + 具备接单开工与提请试车权限 + 技能等级匹配故障等级」
+  const activeRepairCapable = personnel.filter(
+    (p) =>
+      p.active &&
+      hasPermission(p, 'start_repair') &&
+      hasPermission(p, 'submit_test')
+  );
+  const eligible = activeRepairCapable.filter((p) =>
     canPersonnelHandleFault(p.skillLevel, faultLevel)
   );
-  const filteredOut = activeStaff.filter(
-    (p) => !canPersonnelHandleFault(p.skillLevel, faultLevel)
+  const filteredOut = personnel.filter(
+    (p) => p.active && !eligible.some((e) => e.id === p.id)
   );
 
   const ruleMap: Record<FaultLevel, string> = {
-    初级: '初级故障仅可派发【初级、中级、高级】资质维修人员',
-    中级: '中级故障仅可派发【中级、高级】资质维修人员（已自动屏蔽初级人员）',
-    高级: '高级故障仅可派发【高级】资质维修人员（已自动屏蔽初、中级人员）',
+    初级: '初级故障仅可派发具备开工/提试权限的【初级、中级、高级】在岗人员',
+    中级: '中级故障仅可派发具备开工/提试权限的【中级、高级】在岗人员（已自动屏蔽初级人员）',
+    高级: '高级故障仅可派发具备开工/提试权限的【高级】在岗人员（已自动屏蔽初、中级人员）',
   };
 
   return {
@@ -243,6 +250,16 @@ export function validateStatusTransition(
         reason: '派工失败：必须指定一名符合故障等级资质要求的维修人员。',
       };
     }
+    if (
+      !hasPermission(context.assignee, 'start_repair') ||
+      !hasPermission(context.assignee, 'submit_test')
+    ) {
+      return {
+        allowed: false,
+        errorCode: 'QUALIFICATION_MISMATCH',
+        reason: `派工拦截：${context.assignee.name}（${context.assignee.roleLabel}）不具备接单开工与提请试车权限，无法承接该工单。`,
+      };
+    }
     if (!canPersonnelHandleFault(context.assignee.skillLevel, order.faultLevel)) {
       return {
         allowed: false,
@@ -302,11 +319,11 @@ export function validateStatusTransition(
         reason: '验收闭环需录入有效的实际修复工时（必须大于0小时）。',
       };
     }
-    if (score === undefined || score < 1 || score > 5) {
+    if (score !== undefined && (Number.isNaN(score) || score < 1 || score > 5)) {
       return {
         allowed: false,
         errorCode: 'INVALID_ACCEPTANCE_DATA',
-        reason: '验收闭环需录入客户满意度评分（1 至 5 分）。',
+        reason: '客户满意度评分如填写必须为 1 至 5 分（留空则标记为未评价，不计入满意度样本）。',
       };
     }
   }
@@ -376,15 +393,54 @@ export function applyStatusTransition(
   } else if (order.status === '维修中' && targetStatus === '试车中') {
     actionLabel = '完工提请试车';
     updated.submittedForTestAt = now;
-    if (context.repairRecord?.trim()) {
-      updated.repairRecord = context.repairRecord.trim();
+    const prevRounds: RepairRoundEntry[] =
+      order.repairRounds && order.repairRounds.length > 0
+        ? [...order.repairRounds]
+        : order.repairRecord && order.repairHours
+          ? [
+              {
+                round: 1,
+                recordedAt: order.submittedForTestAt || order.updatedAt,
+                operatorId: order.assigneeId || '',
+                operatorName: order.assigneeName || '维修人员',
+                hours: Number(order.repairHours.toFixed(1)),
+                record: order.repairRecord,
+              },
+            ]
+          : [];
+    const thisRoundHours =
+      context.repairHours !== undefined && context.repairHours > 0
+        ? Number(context.repairHours.toFixed(1))
+        : 0;
+    const thisRoundRecord = context.repairRecord?.trim() || '';
+    const roundNo = prevRounds.length + 1;
+    const newRound: RepairRoundEntry = {
+      round: roundNo,
+      recordedAt: now,
+      operatorId: context.operator.id,
+      operatorName: context.operator.name,
+      hours: thisRoundHours,
+      record: thisRoundRecord || '完成本轮故障排查与复装作业',
+    };
+    const allRounds = [...prevRounds, newRound];
+    updated.repairRounds = allRounds;
+
+    const totalHours = Number(
+      allRounds.reduce((sum, r) => sum + (Number(r.hours) || 0), 0).toFixed(1)
+    );
+    if (totalHours > 0) {
+      updated.repairHours = totalHours;
     }
-    if (context.repairHours !== undefined && context.repairHours > 0) {
-      updated.repairHours = Number(context.repairHours.toFixed(1));
-    }
+    updated.repairRecord =
+      allRounds.length === 1
+        ? newRound.record
+        : allRounds
+            .map((r) => `【第${r.round}轮 · ${r.hours}h】${r.record}`)
+            .join('\n');
+
     logComment =
       logComment ||
-      `维修作业完成${updated.repairHours ? `（申报工时 ${updated.repairHours} 小时）` : ''}，提请试车验收。`;
+      `第 ${roundNo} 轮维修完成（本轮耗时 ${thisRoundHours}h，累计工时 ${totalHours}h）：${newRound.record}`;
   } else if (isRollback) {
     actionLabel = '试车不通过回退';
     updated.rollbackCount = (order.rollbackCount || 0) + 1;
@@ -396,7 +452,10 @@ export function applyStatusTransition(
     updated.repairHours = Number(
       (context.repairHours ?? order.repairHours ?? 1).toFixed(1)
     );
-    updated.satisfactionScore = context.satisfactionScore;
+    updated.satisfactionScore =
+      context.satisfactionScore !== undefined && context.satisfactionScore >= 1
+        ? context.satisfactionScore
+        : undefined;
     if (context.trialMetrics) {
       const cleaned: TrialThermalMetrics = {};
       if (context.trialMetrics.exhaustTempC)
@@ -418,8 +477,7 @@ export function applyStatusTransition(
     updated.acceptedBySignature =
       context.acceptedBySignature?.trim() ||
       `${context.operator.name} · ${context.operator.jobTitle}（${now} 电子签验）`;
-    updated.acceptanceComment =
-      context.acceptanceComment?.trim() || '试车各工况参数达标，准予验收闭环。';
+    updated.acceptanceComment = context.acceptanceComment?.trim() || '';
     const metricParts: string[] = [];
     if (updated.trialMetrics?.exhaustTempC)
       metricParts.push(`排温 ${updated.trialMetrics.exhaustTempC}°C`);
@@ -429,7 +487,10 @@ export function applyStatusTransition(
       metricParts.push(`Pcomp ${updated.trialMetrics.pcompBar} bar`);
     const metricsSummary =
       metricParts.length > 0 ? `；实测热工参数：${metricParts.join(' / ')}` : '';
-    logComment = `${updated.acceptanceComment}（实际耗时 ${updated.repairHours}h，满意度 ${updated.satisfactionScore} 分${metricsSummary}；签验：${updated.acceptedBySignature}）`;
+    const satText = updated.satisfactionScore
+      ? `满意度 ${updated.satisfactionScore} 分`
+      : '未评价（不计入满意度样本）';
+    logComment = `${updated.acceptanceComment || '试车验收通过'}（累计耗时 ${updated.repairHours}h，${satText}${metricsSummary}；签验：${updated.acceptedBySignature}）`;
   }
 
   const logEntry: StatusLogEntry = {
@@ -448,4 +509,79 @@ export function applyStatusTransition(
   updated.logs = [...order.logs, logEntry];
 
   return { success: true, order: updated };
+}
+
+/**
+ * 带原因的改派承修人（适用于已派单 / 维修中，用于换班或误派纠偏）
+ */
+export function applyReassignWorkOrder(
+  order: WorkOrder,
+  newAssignee: Personnel,
+  operator: Personnel,
+  reason: string
+): { success: true; order: WorkOrder } | { success: false; reason: string } {
+  if (order.status !== '已派单' && order.status !== '维修中') {
+    return {
+      success: false,
+      reason: `仅【已派单】或【维修中】工单支持改派承修人（当前状态：${order.status}）。`,
+    };
+  }
+  const cleanReason = reason.trim();
+  if (cleanReason.length < 2) {
+    return {
+      success: false,
+      reason: '改派承修人必须填写明确的改派原因（如换班、误派或负荷调整）。',
+    };
+  }
+  if (!newAssignee.active) {
+    return { success: false, reason: `目标人员【${newAssignee.name}】当前已停用。` };
+  }
+  if (
+    !hasPermission(newAssignee, 'start_repair') ||
+    !hasPermission(newAssignee, 'submit_test')
+  ) {
+    return {
+      success: false,
+      reason: `改派拦截：${newAssignee.name}不具备接单开工与提请试车权限。`,
+    };
+  }
+  if (!canPersonnelHandleFault(newAssignee.skillLevel, order.faultLevel)) {
+    return {
+      success: false,
+      reason: `按等级派工拦截：【${order.faultLevel}】故障不能改派给【${newAssignee.skillLevel}】资质的 ${newAssignee.name}！`,
+    };
+  }
+  if (order.assigneeId === newAssignee.id) {
+    return {
+      success: false,
+      reason: `该工单当前已指派给【${newAssignee.name}】，请选择其他承修人。`,
+    };
+  }
+
+  const now = formatTimestamp();
+  const prevName = order.assigneeName || '原承修人';
+  const logEntry: StatusLogEntry = {
+    id: `LOG-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    timestamp: now,
+    fromStatus: order.status,
+    toStatus: order.status,
+    operatorId: operator.id,
+    operatorName: operator.name,
+    operatorRole: operator.roleLabel,
+    actionLabel: '改派承修人',
+    comment: `承修人由【${prevName}】改派为【${newAssignee.name}（${newAssignee.skillLevel}）】，原因：${cleanReason}`,
+  };
+
+  return {
+    success: true,
+    order: {
+      ...order,
+      assigneeId: newAssignee.id,
+      assigneeName: newAssignee.name,
+      assigneeSkillLevel: newAssignee.skillLevel,
+      dispatchedAt: now,
+      updatedAt: now,
+      logs: [...order.logs, logEntry],
+    },
+  };
 }

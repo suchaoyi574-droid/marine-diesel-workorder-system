@@ -28,6 +28,7 @@ import type {
   WorkOrderStatus,
 } from '../types';
 import {
+  applyReassignWorkOrder,
   applyStatusTransition,
   formatTimestamp,
   generateNextWorkOrderNo,
@@ -69,7 +70,7 @@ import {
   saveStoredSession,
   verifyLocalLogin,
 } from '../utils/auth';
-import { formatSparePartsText } from '../utils/csvHelper';
+import { formatSparePartsText, triggerBrowserDownload } from '../utils/csvHelper';
 
 export interface CreateWorkOrderInput {
   engineId: string;
@@ -145,10 +146,23 @@ export interface ActionResult<T = undefined> {
 }
 
 export type WorkOrderScopeFilter = 'ALL' | 'MINE_ASSIGNED' | 'MINE_REPORTED';
+export type WorkOrderStatusFilter = 'ALL' | 'UNACCEPTED' | WorkOrderStatus;
+export type WorkOrderDueFilter = 'ALL' | 'OVERDUE' | 'DUE_TODAY';
+
+export interface ImportBatchStats {
+  addedCount: number;
+  skippedCount: number;
+  removedCount: number;
+  preservedLogsCount?: number;
+}
 
 interface AppContextValue {
   state: AppDataState;
   dbStatus: DbStatusInfo;
+  storageWriteError: string | null;
+  lastSavedAt: string | null;
+  retryLocalSave: () => boolean;
+  exportEmergencyBackupJson: () => void;
   refreshFromDatabase: () => Promise<void>;
   authReady: boolean;
   isAuthenticated: boolean;
@@ -174,10 +188,18 @@ interface AppContextValue {
   acknowledgeAssignedOrder: (orderId: string) => void;
   activeMenu: MenuKey;
   setActiveMenu: (menu: MenuKey) => void;
-  workOrderStatusPreset: WorkOrderStatus | 'ALL';
-  setWorkOrderStatusPreset: (status: WorkOrderStatus | 'ALL') => void;
+  workOrderStatusPreset: WorkOrderStatusFilter;
+  setWorkOrderStatusPreset: (status: WorkOrderStatusFilter) => void;
   workOrderScopePreset: WorkOrderScopeFilter;
   setWorkOrderScopePreset: (scope: WorkOrderScopeFilter) => void;
+  workOrderDuePreset: WorkOrderDueFilter;
+  setWorkOrderDuePreset: (due: WorkOrderDueFilter) => void;
+  workOrderFilterResetSeq: number;
+  jumpToWorkOrdersView: (preset?: {
+    status?: WorkOrderStatusFilter;
+    scope?: WorkOrderScopeFilter;
+    due?: WorkOrderDueFilter;
+  }) => void;
   focusedWorkOrderId: string | null;
   openWorkOrderDirectly: (orderId: string) => void;
   clearFocusedWorkOrderId: () => void;
@@ -187,7 +209,10 @@ interface AppContextValue {
   switchUser: (userId: string) => void;
 
   // F1 Equipment
-  addEngine: (engine: Omit<EngineModel, 'id'>) => ActionResult<EngineModel>;
+  addEngine: (
+    engine: Omit<EngineModel, 'id'>,
+    templateEngineId?: string
+  ) => ActionResult<EngineModel>;
   updateEngine: (engine: EngineModel) => ActionResult;
   deleteEngine: (engineId: string) => ActionResult;
   addSystem: (sys: Omit<EquipmentSystem, 'id'>) => ActionResult<EquipmentSystem>;
@@ -215,6 +240,11 @@ interface AppContextValue {
     assigneeId: string,
     comment?: string
   ) => ActionResult<WorkOrder>;
+  reassignWorkOrder: (
+    orderId: string,
+    newAssigneeId: string,
+    reason: string
+  ) => ActionResult<WorkOrder>;
   startRepairWorkOrder: (
     orderId: string,
     comment?: string,
@@ -228,7 +258,7 @@ interface AppContextValue {
   acceptWorkOrder: (
     orderId: string,
     repairHours: number,
-    satisfactionScore: number,
+    satisfactionScore: number | undefined,
     acceptanceComment: string,
     extra?: AcceptWorkOrderExtra
   ) => ActionResult<WorkOrder>;
@@ -245,15 +275,15 @@ interface AppContextValue {
   importWorkOrdersBatch: (
     orders: WorkOrder[],
     mode: 'append' | 'replace'
-  ) => ActionResult;
+  ) => ActionResult<ImportBatchStats>;
   importFaultsBatch: (
     faults: FaultDefinition[],
     mode: 'append' | 'replace'
-  ) => ActionResult;
+  ) => ActionResult<ImportBatchStats>;
   importPersonnelBatch: (
     personnel: Personnel[],
     mode: 'append' | 'replace'
-  ) => ActionResult;
+  ) => ActionResult<ImportBatchStats>;
   restoreFromBackupPayload: (payload: SystemBackupPayload) => ActionResult;
 
   // F9 Settings / Snapshots / Clear & Reset
@@ -289,8 +319,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [dbStatus, setDbStatus] = useState<DbStatusInfo>({
     mode: 'local',
-    database: '浏览器本地存储 (localStorage 离线模式)',
+    database: '仅存本浏览器 (localStorage 离线模式)',
   });
+  const [storageWriteError, setStorageWriteError] = useState<string | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(
+    () => state.lastModifiedAt || null
+  );
+  const lastSyncedServerModifiedAtRef = useRef<string | undefined>(undefined);
   const [authReady, setAuthReady] = useState(() =>
     typeof window !== 'undefined' && window.location.protocol === 'file:'
   );
@@ -317,11 +352,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [activeMenu, setActiveMenuRaw] = useState<MenuKey>(() =>
     readMenuFromHash()
   );
-  const [workOrderStatusPreset, setWorkOrderStatusPreset] = useState<
-    WorkOrderStatus | 'ALL'
-  >('ALL');
+  const [workOrderStatusPreset, setWorkOrderStatusPreset] =
+    useState<WorkOrderStatusFilter>('ALL');
   const [workOrderScopePreset, setWorkOrderScopePreset] =
     useState<WorkOrderScopeFilter>('ALL');
+  const [workOrderDuePreset, setWorkOrderDuePreset] =
+    useState<WorkOrderDueFilter>('ALL');
+  const [workOrderFilterResetSeq, setWorkOrderFilterResetSeq] = useState(0);
   const [focusedWorkOrderId, setFocusedWorkOrderId] = useState<string | null>(
     null
   );
@@ -385,6 +422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
     if (boot.connected && boot.state) {
       sqliteConnectedRef.current = true;
+      lastSyncedServerModifiedAtRef.current = boot.state.lastModifiedAt;
       skipNextSyncRef.current = true;
       setState(boot.state);
       if (boot.snapshots) setSnapshots(boot.snapshots);
@@ -451,6 +489,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           saveStoredSession(res.session);
           setAuthSession(res.session);
           if (res.state) {
+            lastSyncedServerModifiedAtRef.current = res.state.lastModifiedAt;
             skipNextSyncRef.current = true;
             setState({ ...res.state, currentUserId: res.user.id });
           } else {
@@ -460,6 +499,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           if (res.accountsMeta) setAccountsMeta(res.accountsMeta);
           if (res.dbStats) setDbStatus(res.dbStats);
           setActiveMenuRaw('dashboard');
+          if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
           pushToast(
             'success',
             `欢迎登录：${res.user.name}（${res.user.jobTitle}）`,
@@ -483,6 +523,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       setAuthSession(localRes.session);
       setState((prev) => ({ ...prev, currentUserId: localRes.user.id }));
       setActiveMenuRaw('dashboard');
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
       pushToast(
         'success',
         `欢迎登录：${localRes.user.name}（${localRes.user.jobTitle}）`,
@@ -656,6 +697,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     const pullLatestFromSqlite = async () => {
       const boot = await fetchBackendBootstrap();
       if (boot.connected && boot.state) {
+        lastSyncedServerModifiedAtRef.current = boot.state.lastModifiedAt;
         applyRemoteBusinessState(boot.state);
         if (boot.snapshots) setSnapshots(boot.snapshots);
         if (boot.loginLogs) setLoginLogs(boot.loginLogs);
@@ -704,14 +746,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [applyRemoteBusinessState]);
 
-  // 每次本地主动状态变更：写入 localStorage + 广播同浏览器其他标签页 + 实时写入 SQLite 推送给全部客户端
-  // 远程/跨页同步而来的状态严格跳过回写与二次广播，彻底杜绝跨标签页乒乓循环
+  // 每次本地主动状态变更：写入 localStorage（检测写入失败）+ 广播同浏览器其他标签页 + 实时写入 SQLite
   useEffect(() => {
     if (skipNextSyncRef.current) {
       skipNextSyncRef.current = false;
       return;
     }
-    savePersistedState(state);
+    const savedLocal = savePersistedState(state);
+    if (!savedLocal) {
+      setStorageWriteError(
+        '浏览器本地存储写入失败（存储空间已满或被浏览器拦截），最新修改尚未保存！请立即重试或导出 JSON 备份。'
+      );
+    } else {
+      setStorageWriteError(null);
+      setLastSavedAt(formatTimestamp());
+    }
     if (typeof BroadcastChannel !== 'undefined') {
       try {
         const bc = new BroadcastChannel('md_woms_live_sync_v2');
@@ -726,15 +775,93 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     }
     if (sqliteConnectedRef.current) {
-      void syncStateToBackend(state, tabClientIdRef.current).then((stats) => {
-        if (stats) setDbStatus(stats);
-      });
+      const baseVersion = lastSyncedServerModifiedAtRef.current;
+      void syncStateToBackend(state, tabClientIdRef.current, baseVersion).then(
+        (res) => {
+          if (!res) return;
+          if (res.conflict) {
+            pushToast(
+              'warning',
+              '检测到多人并发修改冲突',
+              res.message || '服务端已存在更新版本，请核对最新工单数据后重新提交'
+            );
+            if (res.serverState) {
+              lastSyncedServerModifiedAtRef.current = res.serverState.lastModifiedAt;
+              applyRemoteBusinessState(res.serverState);
+            }
+            if (res.dbStats) setDbStatus(res.dbStats);
+            return;
+          }
+          if (res.merged && res.state) {
+            lastSyncedServerModifiedAtRef.current = res.state.lastModifiedAt;
+            applyRemoteBusinessState(res.state);
+            pushToast(
+              'info',
+              '已自动合并并发修改',
+              '检测到其他终端同时修改了不同工单，服务端已无损保留双方修改。'
+            );
+          } else if (res.lastModifiedAt) {
+            lastSyncedServerModifiedAtRef.current = res.lastModifiedAt;
+          }
+          if (res.dbStats) setDbStatus(res.dbStats);
+        }
+      );
     }
-  }, [state]);
+  }, [state, pushToast, applyRemoteBusinessState]);
 
   useEffect(() => {
-    saveLocalSnapshots(snapshots);
+    const ok = saveLocalSnapshots(snapshots);
+    if (!ok && !sqliteConnectedRef.current) {
+      setStorageWriteError(
+        '浏览器本地快照写入失败（存储空间不足或权限受限），快照尚未持久保存！'
+      );
+    }
   }, [snapshots]);
+
+  const retryLocalSave = useCallback((): boolean => {
+    const okState = savePersistedState(stateRef.current);
+    const okSnaps = saveLocalSnapshots(snapshots);
+    if (okState && okSnaps) {
+      setStorageWriteError(null);
+      setLastSavedAt(formatTimestamp());
+      pushToast('success', '重新保存成功', '当前全部业务数据与快照已写入本地存储');
+      return true;
+    }
+    setStorageWriteError(
+      '重试保存仍失败：浏览器拒绝写入 localStorage，请立即点击「另存为 JSON 备份」保护当前数据！'
+    );
+    pushToast('error', '重新保存失败', '请点击「另存为 JSON 备份」导出到本地磁盘');
+    return false;
+  }, [snapshots, pushToast]);
+
+  const exportEmergencyBackupJson = useCallback(() => {
+    const payload = buildBackupPayload(stateRef.current, '存储异常紧急导出备份');
+    triggerBrowserDownload(
+      JSON.stringify(payload, null, 2),
+      `船用柴油机工单紧急备份_${Date.now()}.json`,
+      'application/json;charset=utf-8'
+    );
+    pushToast('info', '已触发紧急 JSON 备份下载', '请妥善保存该文件用于恢复');
+  }, [pushToast]);
+
+  const jumpToWorkOrdersView = useCallback(
+    (preset?: {
+      status?: WorkOrderStatusFilter;
+      scope?: WorkOrderScopeFilter;
+      due?: WorkOrderDueFilter;
+    }) => {
+      setWorkOrderStatusPreset(preset?.status ?? 'ALL');
+      setWorkOrderScopePreset(preset?.scope ?? 'ALL');
+      setWorkOrderDuePreset(preset?.due ?? 'ALL');
+      setWorkOrderFilterResetSeq((n) => n + 1);
+      setActiveMenuRaw('workorders');
+      writeMenuToHash('workorders');
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    []
+  );
 
   const setActiveMenu = useCallback(
     (menu: MenuKey) => {
@@ -748,6 +875,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       setActiveMenuRaw(menu);
       writeMenuToHash(menu);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
     },
     [currentUser, pushToast]
   );
@@ -807,9 +937,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setQuickCreateDraft(null);
   }, []);
 
-  // ============ F1 设备管理（含完整增删改与数值合法性校验） ============
+  // ============ F1 设备管理（含完整增删改、数值校验与按机型模板克隆系统部件） ============
   const addEngine = useCallback(
-    (engine: Omit<EngineModel, 'id'>): ActionResult<EngineModel> => {
+    (
+      engine: Omit<EngineModel, 'id'>,
+      templateEngineId?: string
+    ): ActionResult<EngineModel> => {
       if (!hasPermission(currentUser, 'manage_equipment')) {
         const msg = getPermissionDenyReason(currentUser, 'manage_equipment');
         pushToast('error', '权限拦截', msg);
@@ -835,23 +968,89 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         pushToast('error', '参数校验拦截', msg);
         return { ok: false, message: msg };
       }
+      const suffix = Date.now().toString().slice(-4);
       const created: EngineModel = {
         ...engine,
         nextOverhaulHours:
           engine.nextOverhaulHours && engine.nextOverhaulHours > engine.runningHours
             ? engine.nextOverhaulHours
             : Math.round(engine.runningHours + 1000),
-        id: `EQ-NEW-${Date.now().toString().slice(-4)}`,
+        id: `EQ-NEW-${suffix}`,
       };
+
+      const clonedSystems: EquipmentSystem[] = [];
+      const clonedComponents: EquipmentComponent[] = [];
+      const clonedFaults: FaultDefinition[] = [];
+
+      if (templateEngineId) {
+        const tplSystems = state.systems.filter(
+          (s) => s.engineId === templateEngineId
+        );
+        const sysIdMap = new Map<string, string>();
+        tplSystems.forEach((s, idx) => {
+          const newSysId = `SYS-${suffix}-${String(idx + 1).padStart(2, '0')}`;
+          sysIdMap.set(s.id, newSysId);
+          clonedSystems.push({
+            ...s,
+            id: newSysId,
+            engineId: created.id,
+            code: `${created.code}-S${String(idx + 1).padStart(2, '0')}`,
+          });
+        });
+
+        const cmpIdMap = new Map<string, string>();
+        state.components
+          .filter((c) => c.engineId === templateEngineId)
+          .forEach((c, idx) => {
+            const newSysId = sysIdMap.get(c.systemId);
+            if (!newSysId) return;
+            const newCmpId = `CMP-${suffix}-${String(idx + 1).padStart(2, '0')}`;
+            cmpIdMap.set(c.id, newCmpId);
+            clonedComponents.push({
+              ...c,
+              id: newCmpId,
+              engineId: created.id,
+              systemId: newSysId,
+              code: `${created.code}-C${String(idx + 1).padStart(2, '0')}`,
+              currentHours: Math.min(created.runningHours, c.serviceLifeHours),
+            });
+          });
+
+        state.faults
+          .filter((f) => f.engineId === templateEngineId)
+          .forEach((f, idx) => {
+            const newSysId = sysIdMap.get(f.systemId);
+            const newCmpId = cmpIdMap.get(f.componentId);
+            if (!newSysId || !newCmpId) return;
+            clonedFaults.push({
+              ...f,
+              id: `FLT-${suffix}-${String(idx + 1).padStart(3, '0')}`,
+              code: `FT-${suffix}-${String(idx + 1).padStart(3, '0')}`,
+              engineId: created.id,
+              systemId: newSysId,
+              componentId: newCmpId,
+            });
+          });
+      }
+
       setState((prev) => ({
         ...prev,
         engines: [...prev.engines, created],
+        systems: [...prev.systems, ...clonedSystems],
+        components: [...prev.components, ...clonedComponents],
+        faults: [...prev.faults, ...clonedFaults],
         lastModifiedAt: formatTimestamp(),
       }));
-      pushToast('success', '整机台账新增成功', `${created.name} 已写入台账，可继续为其配置一级系统与二级部件`);
+      pushToast(
+        'success',
+        '整机台账新增成功',
+        clonedSystems.length > 0
+          ? `${created.name} 已按模板自动初始化 ${clonedSystems.length} 个一级系统、${clonedComponents.length} 个部件与 ${clonedFaults.length} 条故障，立即可报修`
+          : `${created.name} 已写入台账，可继续为其配置一级系统与二级部件`
+      );
       return { ok: true, message: '新增成功', data: created };
     },
-    [currentUser, pushToast]
+    [currentUser, state.systems, state.components, state.faults, pushToast]
   );
 
   const updateEngine = useCallback(
@@ -1194,6 +1393,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         faultDescription: input.faultDescription.trim(),
         priority: input.priority,
         reportedBy: input.reportedBy.trim(),
+        createdByUserId: currentUser.id,
         planCompleteTime: input.planCompleteTime.trim(),
         status: '待派单',
         createdAt: timestamp,
@@ -1214,25 +1414,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         ],
       };
 
-      setState((prev) => ({
-        ...prev,
+      const nextState: AppDataState = {
+        ...stateRef.current,
         engines:
           recordedRh !== undefined
-            ? prev.engines.map((e) =>
+            ? stateRef.current.engines.map((e) =>
                 e.id === input.engineId && recordedRh > e.runningHours
                   ? { ...e, runningHours: recordedRh }
                   : e
               )
-            : prev.engines,
-        workOrders: [newOrder, ...prev.workOrders],
+            : stateRef.current.engines,
+        workOrders: [newOrder, ...stateRef.current.workOrders],
         lastModifiedAt: timestamp,
-      }));
-      pushToast(
-        'success',
-        `工单创建成功：${newOrder.orderNo}`,
-        `已自动匹配【${newOrder.faultLevel}】故障等级及备件清单，状态：待派单`
-      );
-      return { ok: true, message: '创建成功', data: newOrder };
+      };
+      const savedOk = sqliteConnectedRef.current
+        ? true
+        : savePersistedState(nextState);
+      setState(nextState);
+      if (savedOk) {
+        setStorageWriteError(null);
+        setLastSavedAt(timestamp);
+        pushToast(
+          'success',
+          `工单创建成功：${newOrder.orderNo}`,
+          `已自动匹配【${newOrder.faultLevel}】故障等级及备件清单，状态：待派单`
+        );
+      } else {
+        setStorageWriteError(
+          `工单 ${newOrder.orderNo} 仅写入内存，浏览器本地存储写入失败（尚未保存）！请重试或导出 JSON 备份。`
+        );
+        pushToast(
+          'error',
+          `本地写入失败（尚未保存）：${newOrder.orderNo}`,
+          '浏览器拒绝写入 localStorage，刷新页面将丢失该工单，请点击顶部横幅重试或另存备份。'
+        );
+      }
+      return { ok: true, message: savedOk ? '创建成功' : '本地写入失败（尚未保存）', data: newOrder };
     },
     [currentUser, state.faults, state.workOrders, state.engines, pushToast]
   );
@@ -1374,6 +1591,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [currentUser, state.workOrders, state.personnel, pushToast]
   );
 
+  const reassignWorkOrder = useCallback(
+    (
+      orderId: string,
+      newAssigneeId: string,
+      reason: string
+    ): ActionResult<WorkOrder> => {
+      if (!hasPermission(currentUser, 'dispatch_workorder')) {
+        const msg = getPermissionDenyReason(currentUser, 'dispatch_workorder');
+        pushToast('error', '改派权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      const order = state.workOrders.find((w) => w.id === orderId);
+      const newAssignee = state.personnel.find((p) => p.id === newAssigneeId);
+      if (!order) return { ok: false, message: '未找到指定工单。' };
+      if (!newAssignee) return { ok: false, message: '未找到目标承修人员。' };
+
+      const result = applyReassignWorkOrder(
+        order,
+        newAssignee,
+        currentUser,
+        reason
+      );
+      if (!result.success) {
+        pushToast('error', '改派拦截', result.reason);
+        return { ok: false, message: result.reason };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        workOrders: prev.workOrders.map((w) =>
+          w.id === orderId ? result.order : w
+        ),
+        lastModifiedAt: formatTimestamp(),
+      }));
+      pushToast(
+        'success',
+        `改派成功：${order.orderNo}`,
+        `已改派给【${newAssignee.name}（${newAssignee.skillLevel}）】，原因：${reason.trim()}`
+      );
+      return { ok: true, message: '改派成功', data: result.order };
+    },
+    [currentUser, state.workOrders, state.personnel, pushToast]
+  );
+
   const startRepairWorkOrder = useCallback(
     (
       orderId: string,
@@ -1389,7 +1650,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!order) return { ok: false, message: '未找到指定工单。' };
 
       if (
-        currentUser.role === 'technician' &&
+        currentUser.role !== 'admin' &&
         order.assigneeId &&
         order.assigneeId !== currentUser.id
       ) {
@@ -1441,7 +1702,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!order) return { ok: false, message: '未找到指定工单。' };
 
       if (
-        currentUser.role === 'technician' &&
+        currentUser.role !== 'admin' &&
         order.assigneeId &&
         order.assigneeId !== currentUser.id
       ) {
@@ -1481,7 +1742,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     (
       orderId: string,
       repairHours: number,
-      satisfactionScore: number,
+      satisfactionScore: number | undefined,
       acceptanceComment: string,
       extra?: AcceptWorkOrderExtra
     ): ActionResult<WorkOrder> => {
@@ -1550,7 +1811,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       pushToast(
         'success',
         `工单验收通过：${order.orderNo}`,
-        `耗时 ${repairHours}h｜满意度 ${satisfactionScore} 分${deductedSummary.length > 0 ? `｜已扣减备件 ${deductedSummary.join('、')}` : ''}`
+        `累计耗时 ${repairHours}h｜${satisfactionScore ? `满意度 ${satisfactionScore} 分` : '未评价（不计入满意度样本）'}${deductedSummary.length > 0 ? `｜已扣减备件 ${deductedSummary.join('、')}` : ''}`
       );
       return { ok: true, message: '验收通过', data: finalOrder };
     },
@@ -1610,73 +1871,178 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [state.workOrders, pushToast]
   );
 
-  // ============ F7 数据导入 ============
+  // ============ F7 数据导入（严格去重计数、覆盖前自动建还原点并保留已有单据审计日志） ============
   const importWorkOrdersBatch = useCallback(
-    (orders: WorkOrder[], mode: 'append' | 'replace'): ActionResult => {
+    (
+      orders: WorkOrder[],
+      mode: 'append' | 'replace'
+    ): ActionResult<ImportBatchStats> => {
       if (!hasPermission(currentUser, 'import_export')) {
         const msg = getPermissionDenyReason(currentUser, 'import_export');
         pushToast('error', '权限拦截', msg);
         return { ok: false, message: msg };
       }
-      setState((prev) => {
-        const existingNos = new Set(prev.workOrders.map((w) => w.orderNo));
-        const deduped = orders.filter((o) => !existingNos.has(o.orderNo));
-        const nextOrders =
-          mode === 'replace' ? orders : [...deduped, ...prev.workOrders];
-        return {
-          ...prev,
-          workOrders: nextOrders,
-          lastModifiedAt: formatTimestamp(),
-        };
-      });
-      pushToast(
-        'success',
-        '工单 CSV 导入成功',
-        `已${mode === 'replace' ? '覆盖替换' : '增量追加'}导入 ${orders.length} 条工单记录，看板指标已刷新`
+      if (orders.length === 0) {
+        const msg = '无可导入的有效工单记录，未改动现有业务数据。';
+        pushToast('warning', '导入已取消', msg);
+        return { ok: false, message: msg };
+      }
+
+      const prevState = stateRef.current;
+      const existingMap = new Map(
+        prevState.workOrders.map((w) => [w.orderNo, w])
       );
-      return { ok: true, message: `成功导入 ${orders.length} 条工单` };
+
+      let addedCount = 0;
+      let skippedCount = 0;
+      let removedCount = 0;
+      let preservedLogsCount = 0;
+      let nextOrders: WorkOrder[];
+
+      if (mode === 'replace') {
+        // 覆盖前自动创建可验证还原点，避免误覆盖无法回滚
+        const autoSnapPayload = buildBackupPayload(
+          prevState,
+          'CSV工单覆盖前自动还原点'
+        );
+        const autoSnap: LocalSnapshotRecord = {
+          id: `SNAP-AUTO-${Date.now()}`,
+          createdAt: formatTimestamp(),
+          label: `CSV覆盖前自动安全还原点（原 ${prevState.workOrders.length} 单）`,
+          operatorName: currentUser.name,
+          summary: {
+            engines: prevState.engines.length,
+            systems: prevState.systems.length,
+            components: prevState.components.length,
+            faults: prevState.faults.length,
+            personnel: prevState.personnel.length,
+            workOrders: prevState.workOrders.length,
+          },
+          payload: autoSnapPayload,
+        };
+        setSnapshots((prevSnaps) => [autoSnap, ...prevSnaps].slice(0, 10));
+        if (sqliteConnectedRef.current) {
+          void saveSnapshotToBackend(autoSnap);
+        }
+
+        const incomingOrderNos = new Set(orders.map((o) => o.orderNo));
+        removedCount = prevState.workOrders.filter(
+          (w) => !incomingOrderNos.has(w.orderNo)
+        ).length;
+
+        // 保留同编号原工单的历史流转审计日志，杜绝 70 条日志被抹成 20 条
+        nextOrders = orders.map((incoming) => {
+          const old = existingMap.get(incoming.orderNo);
+          if (old && old.logs && old.logs.length > 0) {
+            preservedLogsCount += old.logs.length;
+            return {
+              ...incoming,
+              id: old.id,
+              createdByUserId: old.createdByUserId,
+              repairRounds: old.repairRounds,
+              lotoChecklist: old.lotoChecklist,
+              trialMetrics: old.trialMetrics,
+              acceptedBySignature: old.acceptedBySignature,
+              logs: [...old.logs],
+            };
+          }
+          addedCount += 1;
+          return incoming;
+        });
+      } else {
+        const deduped: WorkOrder[] = [];
+        for (const o of orders) {
+          if (existingMap.has(o.orderNo)) {
+            skippedCount += 1;
+          } else {
+            deduped.push(o);
+            addedCount += 1;
+          }
+        }
+        nextOrders = [...deduped, ...prevState.workOrders];
+      }
+
+      const timestamp = formatTimestamp();
+      setState((prev) => ({
+        ...prev,
+        workOrders: nextOrders,
+        lastModifiedAt: timestamp,
+      }));
+
+      const summaryMsg =
+        mode === 'replace'
+          ? `覆盖完成：共载入 ${nextOrders.length} 条（新增 ${addedCount}、移除 ${removedCount}、保留历史审计日志 ${preservedLogsCount} 条，并已自动生成还原点）`
+          : `增量追加完成：新增 ${addedCount} 条，跳过重复 ${skippedCount} 条`;
+
+      pushToast(
+        addedCount === 0 && mode === 'append' ? 'info' : 'success',
+        mode === 'replace' ? '工单 CSV 覆盖导入完成' : '工单 CSV 追加导入完成',
+        summaryMsg
+      );
+      return {
+        ok: true,
+        message: summaryMsg,
+        data: { addedCount, skippedCount, removedCount, preservedLogsCount },
+      };
     },
     [currentUser, pushToast]
   );
 
   const importFaultsBatch = useCallback(
-    (faults: FaultDefinition[], mode: 'append' | 'replace'): ActionResult => {
+    (
+      faults: FaultDefinition[],
+      mode: 'append' | 'replace'
+    ): ActionResult<ImportBatchStats> => {
       if (!hasPermission(currentUser, 'import_export')) {
         const msg = getPermissionDenyReason(currentUser, 'import_export');
         pushToast('error', '权限拦截', msg);
         return { ok: false, message: msg };
       }
-      setState((prev) => {
-        const existingCodes = new Set(prev.faults.map((f) => f.code));
-        const deduped = faults.filter((f) => !existingCodes.has(f.code));
-        return {
-          ...prev,
-          faults: mode === 'replace' ? faults : [...deduped, ...prev.faults],
-          lastModifiedAt: formatTimestamp(),
-        };
-      });
-      pushToast(
-        'success',
-        '故障库 CSV 导入成功',
-        `已${mode === 'replace' ? '覆盖替换' : '增量追加'} ${faults.length} 条标准故障记录`
-      );
-      return { ok: true, message: `成功导入 ${faults.length} 条故障记录` };
+      const prevState = stateRef.current;
+      const existingCodes = new Set(prevState.faults.map((f) => f.code));
+      const deduped = faults.filter((f) => !existingCodes.has(f.code));
+      const addedCount = mode === 'replace' ? faults.length : deduped.length;
+      const skippedCount = mode === 'replace' ? 0 : faults.length - deduped.length;
+      const removedCount = mode === 'replace' ? prevState.faults.length : 0;
+
+      setState((prev) => ({
+        ...prev,
+        faults: mode === 'replace' ? faults : [...deduped, ...prev.faults],
+        lastModifiedAt: formatTimestamp(),
+      }));
+      const msg =
+        mode === 'replace'
+          ? `已覆盖替换 ${faults.length} 条标准故障记录`
+          : `新增 ${addedCount} 条，跳过重复 ${skippedCount} 条`;
+      pushToast('success', '故障库 CSV 导入完成', msg);
+      return {
+        ok: true,
+        message: msg,
+        data: { addedCount, skippedCount, removedCount },
+      };
     },
     [currentUser, pushToast]
   );
 
   const importPersonnelBatch = useCallback(
-    (personnel: Personnel[], mode: 'append' | 'replace'): ActionResult => {
+    (
+      personnel: Personnel[],
+      mode: 'append' | 'replace'
+    ): ActionResult<ImportBatchStats> => {
       if (!hasPermission(currentUser, 'import_export')) {
         const msg = getPermissionDenyReason(currentUser, 'import_export');
         pushToast('error', '权限拦截', msg);
         return { ok: false, message: msg };
       }
+      const prevState = stateRef.current;
+      const existingIds = new Set(prevState.personnel.map((p) => p.employeeNo));
+      const deduped = personnel.filter((p) => !existingIds.has(p.employeeNo));
+      const addedCount = mode === 'replace' ? personnel.length : deduped.length;
+      const skippedCount =
+        mode === 'replace' ? 0 : personnel.length - deduped.length;
+      const removedCount = mode === 'replace' ? prevState.personnel.length : 0;
+
       setState((prev) => {
-        const existingIds = new Set(prev.personnel.map((p) => p.employeeNo));
-        const deduped = personnel.filter(
-          (p) => !existingIds.has(p.employeeNo)
-        );
         const nextList =
           mode === 'replace' && personnel.length > 0
             ? personnel
@@ -1689,12 +2055,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           lastModifiedAt: formatTimestamp(),
         };
       });
-      pushToast(
-        'success',
-        '人员名单 CSV 导入成功',
-        `已载入 ${personnel.length} 名运维人员信息`
-      );
-      return { ok: true, message: `成功导入 ${personnel.length} 名人员` };
+      const msg =
+        mode === 'replace'
+          ? `已覆盖载入 ${personnel.length} 名运维人员`
+          : `新增 ${addedCount} 名，跳过重复 ${skippedCount} 名`;
+      pushToast('success', '人员名单 CSV 导入完成', msg);
+      return {
+        ok: true,
+        message: msg,
+        data: { addedCount, skippedCount, removedCount },
+      };
     },
     [currentUser, pushToast]
   );
@@ -1709,30 +2079,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         pushToast('error', '权限拦截', msg);
         return { ok: false, message: msg };
       }
-      setState((prev) => {
-        const validUser = payload.personnel.find(
-          (p) => p.id === prev.currentUserId
-        );
-        return {
-          schemaVersion: payload.schemaVersion || '2.0.0',
-          currentUserId:
-            validUser?.id || payload.personnel[0]?.id || prev.currentUserId,
-          engines: payload.engines,
-          systems: payload.systems,
-          components: payload.components,
-          spareCatalog: payload.spareCatalog || prev.spareCatalog,
-          faults: payload.faults,
-          personnel: payload.personnel,
-          workOrders: payload.workOrders,
-          lastModifiedAt: formatTimestamp(),
-        };
-      });
-      pushToast(
-        'success',
-        '全量业务数据恢复成功',
-        `已恢复 ${payload.engines.length} 型整机、${payload.faults.length} 条故障库及 ${payload.workOrders.length} 条工单`
+      const prev = stateRef.current;
+      const validUser = payload.personnel.find(
+        (p) => p.id === prev.currentUserId
       );
-      return { ok: true, message: '数据恢复成功' };
+      const restoredSpares = Array.isArray(payload.spareCatalog)
+        ? payload.spareCatalog
+        : prev.spareCatalog;
+      const timestamp = formatTimestamp();
+      const nextState: AppDataState = {
+        schemaVersion: payload.schemaVersion || '2.0.0',
+        currentUserId:
+          validUser?.id || payload.personnel[0]?.id || prev.currentUserId,
+        engines: payload.engines,
+        systems: payload.systems,
+        components: payload.components,
+        spareCatalog: restoredSpares,
+        faults: payload.faults,
+        personnel: payload.personnel,
+        workOrders: payload.workOrders,
+        lastModifiedAt: timestamp,
+      };
+      const savedOk = sqliteConnectedRef.current
+        ? true
+        : savePersistedState(nextState);
+      setState(nextState);
+      if (savedOk) {
+        setStorageWriteError(null);
+        setLastSavedAt(timestamp);
+        pushToast(
+          'success',
+          '全量业务数据恢复成功',
+          `已恢复 ${payload.engines.length} 台整机、${restoredSpares.length} 项备件库存、${payload.faults.length} 条故障库及 ${payload.workOrders.length} 条工单`
+        );
+      } else {
+        setStorageWriteError(
+          '数据已载入内存，但写入浏览器 localStorage 失败（尚未持久保存）！请点击重试保存。'
+        );
+        pushToast('error', '恢复后写入本地存储失败', '当前状态尚未持久化，刷新后将丢失');
+      }
+      return { ok: true, message: savedOk ? '数据恢复成功' : '恢复已载入但本地写入失败' };
     },
     [currentUser, pushToast]
   );
@@ -1761,20 +2147,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         },
         payload,
       };
-      setSnapshots((prev) => [record, ...prev].slice(0, 10));
+      const nextSnaps = [record, ...snapshots].slice(0, 10);
+      const savedLocal = sqliteConnectedRef.current
+        ? true
+        : saveLocalSnapshots(nextSnaps);
+      setSnapshots(nextSnaps);
       if (sqliteConnectedRef.current) {
         void saveSnapshotToBackend(record).then((stats) => {
           if (stats) setDbStatus(stats);
         });
       }
-      pushToast(
-        'success',
-        '系统快照创建成功',
-        `${record.label}（工单 ${record.summary.workOrders} 条，已同步持久化）`
-      );
-      return { ok: true, message: '快照创建成功', data: record };
+      if (savedLocal) {
+        setStorageWriteError(null);
+        pushToast(
+          'success',
+          '系统快照创建成功',
+          `${record.label}（工单 ${record.summary.workOrders} 条，含 ${state.spareCatalog.length} 项备件库存，已持久化保存）`
+        );
+      } else {
+        setStorageWriteError(
+          '快照写入浏览器本地存储失败（存储空间不足或权限受限），刷新后快照将丢失！请改用「导出全量 JSON」保存到磁盘。'
+        );
+        pushToast(
+          'error',
+          '快照未能持久化（写入失败）',
+          '浏览器拒绝写入 localStorage，请直接导出 JSON 文件留存备份。'
+        );
+      }
+      return {
+        ok: savedLocal,
+        message: savedLocal ? '快照创建成功' : '快照写入失败（尚未保存）',
+        data: record,
+      };
     },
-    [currentUser, state, pushToast]
+    [currentUser, state, snapshots, pushToast]
   );
 
   const restoreLocalSnapshot = useCallback(
@@ -1875,6 +2281,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const value: AppContextValue = {
     state,
     dbStatus,
+    storageWriteError,
+    lastSavedAt,
+    retryLocalSave,
+    exportEmergencyBackupJson,
     refreshFromDatabase,
     authReady,
     isAuthenticated: Boolean(authSession),
@@ -1897,6 +2307,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setWorkOrderStatusPreset,
     workOrderScopePreset,
     setWorkOrderScopePreset,
+    workOrderDuePreset,
+    setWorkOrderDuePreset,
+    workOrderFilterResetSeq,
+    jumpToWorkOrdersView,
     focusedWorkOrderId,
     openWorkOrderDirectly,
     clearFocusedWorkOrderId,
@@ -1919,6 +2333,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     updateWorkOrder,
     deleteWorkOrder,
     dispatchWorkOrder,
+    reassignWorkOrder,
     startRepairWorkOrder,
     submitWorkOrderForTest,
     acceptWorkOrder,

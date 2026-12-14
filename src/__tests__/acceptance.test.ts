@@ -10,6 +10,7 @@ import {
 } from '../data/seedData';
 import {
   STANDARD_LOTO_CHECKLIST,
+  applyReassignWorkOrder,
   applyStatusTransition,
   canPersonnelHandleFault,
   generateNextWorkOrderNo,
@@ -811,6 +812,180 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
       const spareCsv = exportSpareCatalogToCsv(SEED_SPARE_CATALOG);
       expect(spareCsv.startsWith(UTF8_BOM)).toBe(true);
       expect(parseCsvText(spareCsv).records).toHaveLength(15);
+    });
+
+    it('7页核查报告回归：主管派工后具备开工/提试权限与改派能力，返修多轮累计工时且无评价单不计入满意度样本', () => {
+      const admin = SEED_PERSONNEL.find((p) => p.id === 'ST-01')!;
+      const supervisor = SEED_PERSONNEL.find((p) => p.id === 'ST-02')!;
+      const seniorTech = SEED_PERSONNEL.find((p) => p.id === 'ST-03')!;
+
+      expect(hasPermission(supervisor, 'start_repair')).toBe(true);
+      expect(hasPermission(supervisor, 'submit_test')).toBe(true);
+
+      const baseOrder: WorkOrder = JSON.parse(
+        JSON.stringify(
+          SEED_WORK_ORDERS.find(
+            (w) => w.status === '待派单' && w.faultLevel === '高级'
+          )!
+        )
+      );
+
+      // 管理员派高级单给维修主管李工
+      const r1 = applyStatusTransition(baseOrder, '已派单', {
+        operator: admin,
+        assignee: supervisor,
+      });
+      expect(r1.success).toBe(true);
+      if (!r1.success) return;
+
+      // 支持带原因改派给其他高级人员（空原因拦截，填原因成功）
+      expect(
+        applyReassignWorkOrder(r1.order, seniorTech, admin, '').success
+      ).toBe(false);
+      const reassigned = applyReassignWorkOrder(
+        r1.order,
+        seniorTech,
+        admin,
+        '李工值班换班交接'
+      );
+      expect(reassigned.success).toBe(true);
+      if (!reassigned.success) return;
+      expect(reassigned.order.assigneeId).toBe(seniorTech.id);
+
+      // 开工 -> 第一轮 2.5h -> 退回 -> 第二轮 1.0h -> 累计应为 3.5h 且保留两轮说明
+      const r2 = applyStatusTransition(reassigned.order, '维修中', {
+        operator: seniorTech,
+        requireLotoCheck: true,
+        lotoChecklist: [...STANDARD_LOTO_CHECKLIST],
+      });
+      expect(r2.success).toBe(true);
+      if (!r2.success) return;
+
+      const r3 = applyStatusTransition(r2.order, '试车中', {
+        operator: seniorTech,
+        repairRecord: '第一轮：拆检并更换磨损密封组件',
+        repairHours: 2.5,
+      });
+      expect(r3.success).toBe(true);
+      if (!r3.success) return;
+      expect(r3.order.repairHours).toBe(2.5);
+
+      const r4 = applyStatusTransition(r3.order, '维修中', {
+        operator: supervisor,
+        rollbackReason: '高负荷试车仍有渗漏，退回二次复检',
+      });
+      expect(r4.success).toBe(true);
+      if (!r4.success) return;
+
+      const r5 = applyStatusTransition(r4.order, '试车中', {
+        operator: seniorTech,
+        repairRecord: '第二轮：重新研磨结合面并复紧螺栓',
+        repairHours: 1.0,
+      });
+      expect(r5.success).toBe(true);
+      if (!r5.success) return;
+      expect(r5.order.repairHours).toBe(3.5);
+      expect(r5.order.repairRounds).toHaveLength(2);
+      expect(r5.order.repairRecord).toContain('第一轮');
+      expect(r5.order.repairRecord).toContain('第二轮');
+
+      // 无评价验收（satisfactionScore=undefined）应允许闭环且不计入满意度统计样本
+      const r6 = applyStatusTransition(r5.order, '已验收', {
+        operator: supervisor,
+        repairHours: 3.5,
+        satisfactionScore: undefined,
+        acceptanceComment: '试车合格，船方暂未打分',
+      });
+      expect(r6.success).toBe(true);
+      if (!r6.success) return;
+      expect(r6.order.satisfactionScore).toBeUndefined();
+      const kpisWithUnrated = computeDashboardKPIs([r6.order]);
+      expect(kpisWithUnrated.acceptedOrders).toBe(1);
+      expect(kpisWithUnrated.satisfactionSampleCount).toBe(0);
+      expect(kpisWithUnrated.avgSatisfaction).toBe(0);
+    });
+
+    it('7页核查报告回归：错表 CSV 零写入、文件内重号拦截、JSON 严格校验且完整恢复 spareCatalog', () => {
+      // 1. 仅含“序号、备注”的错表 CSV 必须 0 行通过
+      const badParsed = parseCsvText('序号,备注\r\n1,测试');
+      const badRes = importWorkOrdersFromCsv(
+        badParsed.records,
+        SEED_ENGINES,
+        SEED_SYSTEMS,
+        SEED_COMPONENTS,
+        SEED_FAULTS,
+        SEED_PERSONNEL
+      );
+      expect(badRes.imported).toHaveLength(0);
+      expect(badRes.errors.length).toBeGreaterThan(0);
+
+      // 2. 同一 CSV 内存在两行同编号工单应拦截重复行
+      const validCsv = exportWorkOrdersToCsv(
+        SEED_WORK_ORDERS.slice(0, 1),
+        SEED_ENGINES,
+        SEED_SYSTEMS,
+        SEED_COMPONENTS,
+        SEED_FAULTS
+      );
+      const dupCsvLines = validCsv.split('\r\n');
+      const dupCsv = [dupCsvLines[0], dupCsvLines[1], dupCsvLines[1]].join('\r\n');
+      const dupRes = importWorkOrdersFromCsv(
+        parseCsvText(dupCsv).records,
+        SEED_ENGINES,
+        SEED_SYSTEMS,
+        SEED_COMPONENTS,
+        SEED_FAULTS,
+        SEED_PERSONNEL
+      );
+      expect(dupRes.imported).toHaveLength(1);
+      expect(dupRes.duplicateInFileCount).toBe(1);
+
+      // 3. JSON 备份校验应拦截含空对象的工单，并完整保留修改后的 spareCatalog（如 SP-001=19）
+      const seedState = createSeedAppState();
+      const backup = buildBackupPayload(seedState, '备件恢复测试');
+      backup.spareCatalog = (backup.spareCatalog || []).map((sp) =>
+        sp.partCode === 'SP-001' ? { ...sp, stockQuantity: 19 } : sp
+      );
+      const checkedGood = validateBackupJson(JSON.stringify(backup));
+      expect(checkedGood.valid).toBe(true);
+      if (checkedGood.valid) {
+        const sp001 = checkedGood.payload.spareCatalog?.find(
+          (s) => s.partCode === 'SP-001'
+        );
+        expect(sp001?.stockQuantity).toBe(19);
+      }
+
+      const corrupted = { ...backup, workOrders: [{}] };
+      expect(validateBackupJson(JSON.stringify(corrupted)).valid).toBe(false);
+    });
+
+    it('7页核查报告回归：台账外备件编码标为「待核实」，且模拟考交白卷不虚增刷题进度与错题本', () => {
+      const catalogCodes = new Set(SEED_SPARE_CATALOG.map((s) => s.partCode));
+      for (const flt of SEED_FAULTS) {
+        for (const sp of flt.spareParts) {
+          if (!catalogCodes.has(sp.partCode)) {
+            expect(sp.stockStatus).toBe('待核实');
+            expect(sp.partCode.startsWith('SP-EXT-')).toBe(true);
+          }
+        }
+      }
+
+      // 10 题综合模拟考交白卷（未答任何一题）：0 分、刷题进度保持 0、错题本保持 0
+      const emptyProgress = createEmptyPracticeProgress('ST-12');
+      const paper = buildExamPaper(PRACTICE_QUESTIONS, { count: 10 });
+      const blankRes = submitExamPaper({
+        progress: emptyProgress,
+        paperQuestions: paper,
+        answersMap: {},
+        scopeLabel: '空白交卷测试',
+        durationSeconds: 5,
+      });
+      expect(blankRes.summary.score).toBe(0);
+      expect(blankRes.summary.answeredCount).toBe(0);
+      expect(blankRes.summary.unansweredCount).toBe(10);
+      expect(blankRes.summary.wrongCount).toBe(0);
+      expect(Object.keys(blankRes.next.attempts)).toHaveLength(0);
+      expect(blankRes.next.wrongIds).toHaveLength(0);
     });
   });
 });

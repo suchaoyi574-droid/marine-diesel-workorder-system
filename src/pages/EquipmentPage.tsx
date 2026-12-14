@@ -69,6 +69,7 @@ export const EquipmentPage: React.FC = () => {
     null | 'create' | 'edit'
   >(null);
   const [engineForm, setEngineForm] = useState<Partial<EngineModel>>({});
+  const [engineTemplateId, setEngineTemplateId] = useState<string>('');
   const [engineError, setEngineError] = useState('');
 
   // 新增一级系统弹窗状态
@@ -264,6 +265,7 @@ export const EquipmentPage: React.FC = () => {
 
   const openCreateEngineModal = () => {
     setEngineError('');
+    setEngineTemplateId(state.engines[0]?.id || '');
     setEngineForm({
       code: `MD-NEW-${String(state.engines.length + 1).padStart(2, '0')}`,
       name: '',
@@ -349,7 +351,10 @@ export const EquipmentPage: React.FC = () => {
     };
 
     if (engineModalMode === 'create') {
-      const res = addEngine(payload as Omit<EngineModel, 'id'>);
+      const res = addEngine(
+        payload as Omit<EngineModel, 'id'>,
+        engineTemplateId || undefined
+      );
       if (res.ok && res.data) {
         setSelected({ type: 'engine', id: res.data.id });
         setExpandedEngines((prev) => new Set(prev).add(res.data!.id));
@@ -1602,6 +1607,37 @@ export const EquipmentPage: React.FC = () => {
                   />
                 </div>
               </div>
+              {engineModalMode === 'create' && (
+                <div className="rounded-xl bg-sky-50/70 border border-sky-200 p-3 space-y-1.5">
+                  <label className="block font-semibold text-navy-900">
+                    自动初始化一级系统、二级部件与标准故障模板（推荐）
+                  </label>
+                  <select
+                    data-testid="select-engine-template"
+                    value={engineTemplateId}
+                    onChange={(e) => setEngineTemplateId(e.target.value)}
+                    className="w-full px-3 py-2 border border-sky-200 rounded-lg bg-white"
+                  >
+                    <option value="">
+                      不套用模板（新建空白整机，后续手动新增一级系统）
+                    </option>
+                    {state.engines.map((tpl) => {
+                      const sCnt = state.systems.filter(
+                        (s) => s.engineId === tpl.id
+                      ).length;
+                      const cCnt = state.components.filter(
+                        (c) => c.engineId === tpl.id
+                      ).length;
+                      return (
+                        <option key={tpl.id} value={tpl.id}>
+                          按「{tpl.name}」结构初始化（{sCnt} 一级系统 / {cCnt}{' '}
+                          部件，建完即可直接报修）
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block font-medium text-slate-700 mb-1">
                   技术说明

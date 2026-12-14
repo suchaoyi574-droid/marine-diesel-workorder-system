@@ -53,6 +53,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
   supervisor: [
     'create_workorder',
     'dispatch_workorder',
+    'start_repair',
+    'submit_test',
     'accept_workorder',
     'reject_test',
     'manage_equipment',
