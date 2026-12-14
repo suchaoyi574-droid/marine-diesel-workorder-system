@@ -353,7 +353,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     readMenuFromHash()
   );
   const [workOrderStatusPreset, setWorkOrderStatusPreset] =
-    useState<WorkOrderStatusFilter>('ALL');
+    useState<WorkOrderStatusFilter>('UNACCEPTED');
   const [workOrderScopePreset, setWorkOrderScopePreset] =
     useState<WorkOrderScopeFilter>('ALL');
   const [workOrderDuePreset, setWorkOrderDuePreset] =
@@ -850,7 +850,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       scope?: WorkOrderScopeFilter;
       due?: WorkOrderDueFilter;
     }) => {
-      setWorkOrderStatusPreset(preset?.status ?? 'ALL');
+      setWorkOrderStatusPreset(preset?.status ?? 'UNACCEPTED');
       setWorkOrderScopePreset(preset?.scope ?? 'ALL');
       setWorkOrderDuePreset(preset?.due ?? 'ALL');
       setWorkOrderFilterResetSeq((n) => n + 1);

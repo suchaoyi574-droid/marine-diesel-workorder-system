@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -35,7 +36,6 @@ import { computeDashboardKPIs } from '../utils/kpi';
 import { getPermissionDenyReason, hasPermission } from '../utils/rbac';
 
 const STATUS_OPTIONS: Array<WorkOrderStatusFilter> = [
-  'ALL',
   'UNACCEPTED',
   '待派单',
   '已派单',
@@ -46,7 +46,7 @@ const STATUS_OPTIONS: Array<WorkOrderStatusFilter> = [
 
 const STATUS_TILE_ACCENTS: Record<WorkOrderStatusFilter, string> = {
   ALL: 'from-navy-800 to-sky-600',
-  UNACCEPTED: 'from-rose-500 to-amber-500',
+  UNACCEPTED: 'from-navy-800 to-sky-600',
   待派单: 'from-amber-500 to-orange-400',
   已派单: 'from-sky-500 to-cyan-400',
   维修中: 'from-indigo-600 to-blue-500',
@@ -80,7 +80,6 @@ export const WorkOrdersPage: React.FC = () => {
   const {
     state,
     currentUser,
-    myAssignedOrders,
     myPendingAssignedOrders,
     newlyAssignedOrderIds,
     acknowledgeAssignedOrder,
@@ -203,11 +202,17 @@ export const WorkOrdersPage: React.FC = () => {
     );
   };
 
-  const myReportedCount = useMemo(
-    () => state.workOrders.filter((w) => isReportedByMe(w)).length,
+  // 我报修的在办工单数（已验收工单归入历史工单，不计入当前待办）
+  const myActiveReportedCount = useMemo(
+    () =>
+      state.workOrders.filter(
+        (w) => w.status !== '已验收' && isReportedByMe(w)
+      ).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.workOrders, currentUser.id, currentUser.name]
   );
+
+  const isViewingHistory = statusFilter === '已验收';
 
   const overdueCount = useMemo(
     () =>
@@ -311,8 +316,8 @@ export const WorkOrdersPage: React.FC = () => {
   const handleResetFilters = () => {
     setScopeFilter('ALL');
     setWorkOrderScopePreset('ALL');
-    setStatusFilter('ALL');
-    setWorkOrderStatusPreset('ALL');
+    setStatusFilter('UNACCEPTED');
+    setWorkOrderStatusPreset('UNACCEPTED');
     setDueFilter('ALL');
     setWorkOrderDuePreset('ALL');
     setEngineFilter('ALL');
@@ -350,26 +355,36 @@ export const WorkOrdersPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 个人归属视角快捷切换条（一眼区分「指派给我的」属于本人任务） */}
+      {/* 个人归属视角快捷切换条（当前待办与已验收历史工单清晰分离） */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button
           type="button"
           data-testid="scope-all"
-          onClick={() => setScopeFilter('ALL')}
+          onClick={() => {
+            setScopeFilter('ALL');
+            if (statusFilter === '已验收' || statusFilter === 'ALL') {
+              setStatusFilter('UNACCEPTED');
+            }
+          }}
           className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
-            scopeFilter === 'ALL'
+            scopeFilter === 'ALL' && !isViewingHistory
               ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
           }`}
         >
-          全部工单 ({state.workOrders.length})
+          全部待办工单 ({kpis.pendingOrders})
         </button>
         <button
           type="button"
           data-testid="scope-mine-assigned"
-          onClick={() => setScopeFilter('MINE_ASSIGNED')}
+          onClick={() => {
+            setScopeFilter('MINE_ASSIGNED');
+            if (statusFilter === '已验收' || statusFilter === 'ALL') {
+              setStatusFilter('UNACCEPTED');
+            }
+          }}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border transition ${
-            scopeFilter === 'MINE_ASSIGNED'
+            scopeFilter === 'MINE_ASSIGNED' && !isViewingHistory
               ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
               : newlyAssignedOrderIds.length > 0
                 ? 'bg-amber-50 text-amber-900 border-amber-300 ring-2 ring-amber-400/30'
@@ -380,40 +395,63 @@ export const WorkOrdersPage: React.FC = () => {
           指派给我的（属于我）
           <span
             className={`font-mono px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-              scopeFilter === 'MINE_ASSIGNED'
+              scopeFilter === 'MINE_ASSIGNED' && !isViewingHistory
                 ? 'bg-white/20 text-white'
                 : 'bg-sky-600 text-white'
             }`}
           >
-            {myAssignedOrders.length}
+            {myPendingAssignedOrders.length}
           </span>
-          {myPendingAssignedOrders.length > 0 && (
-            <span
-              className={`text-[10px] ${
-                scopeFilter === 'MINE_ASSIGNED' ? 'text-sky-100' : 'text-amber-700'
-              }`}
-            >
-              · 待办 {myPendingAssignedOrders.length}
-            </span>
-          )}
         </button>
         <button
           type="button"
           data-testid="scope-mine-reported"
-          onClick={() => setScopeFilter('MINE_REPORTED')}
+          onClick={() => {
+            setScopeFilter('MINE_REPORTED');
+            if (statusFilter === '已验收' || statusFilter === 'ALL') {
+              setStatusFilter('UNACCEPTED');
+            }
+          }}
           className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
-            scopeFilter === 'MINE_REPORTED'
+            scopeFilter === 'MINE_REPORTED' && !isViewingHistory
               ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
           }`}
         >
-          我报修的 ({myReportedCount})
+          我报修的 ({myActiveReportedCount})
         </button>
-        {myPendingAssignedOrders.length > 0 && scopeFilter === 'ALL' && (
-          <span className="text-[11px] text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5">
-            提示：带有蓝色左边框与「属于我」标识的工单已自动置顶；点击任意行的「流程图」可展开该维修事件的完整流程图
+        <button
+          type="button"
+          data-testid="scope-history"
+          onClick={() => {
+            setScopeFilter('ALL');
+            setStatusFilter('已验收');
+          }}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border transition ${
+            isViewingHistory
+              ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+              : 'bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+          }`}
+        >
+          <Archive className="w-3.5 h-3.5" />
+          历史工单（已验收）
+          <span
+            className={`font-mono px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+              isViewingHistory
+                ? 'bg-white/20 text-white'
+                : 'bg-emerald-600 text-white'
+            }`}
+          >
+            {kpis.acceptedOrders}
           </span>
-        )}
+        </button>
+        {myPendingAssignedOrders.length > 0 &&
+          scopeFilter === 'ALL' &&
+          !isViewingHistory && (
+            <span className="text-[11px] text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5">
+              提示：带有蓝色左边框与「属于我」标识的待办工单已自动置顶；已验收工单统一归入右侧「历史工单」
+            </span>
+          )}
         {filteredOrders.length > 0 && (
           <button
             type="button"
@@ -435,20 +473,21 @@ export const WorkOrdersPage: React.FC = () => {
         )}
       </div>
 
-      {/* 状态快捷筛选与同源统计条（与数据看板严格一致，包含「待处理未验收」） */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+      {/* 状态快捷筛选与同源统计条（前 5 格只统计当前待办工单，第 6 格独立归档「历史工单 · 已验收」） */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {STATUS_OPTIONS.map((st) => {
+          const isHistoryTile = st === '已验收';
           const count =
-            st === 'ALL'
-              ? kpis.totalOrders
-              : st === 'UNACCEPTED'
-                ? kpis.pendingOrders
+            st === 'UNACCEPTED'
+              ? kpis.pendingOrders
+              : st === 'ALL'
+                ? kpis.totalOrders
                 : kpis.statusCounts[st];
           const label =
-            st === 'ALL'
-              ? '全部工单'
-              : st === 'UNACCEPTED'
-                ? '未验收待处理'
+            st === 'UNACCEPTED'
+              ? '全部在办工单'
+              : isHistoryTile
+                ? '历史工单（已验收）'
                 : st;
           const active = statusFilter === st;
           return (
@@ -462,17 +501,30 @@ export const WorkOrdersPage: React.FC = () => {
               }}
               className={`relative overflow-hidden rounded-2xl border px-3.5 py-2.5 text-left transition-all ${
                 active
-                  ? 'bg-gradient-to-br from-navy-900 to-navy-800 text-white border-navy-800 shadow-lg shadow-navy-900/15 -translate-y-0.5'
-                  : 'surface-card surface-card-hover text-slate-700'
+                  ? isHistoryTile
+                    ? 'bg-gradient-to-br from-emerald-800 to-teal-700 text-white border-emerald-700 shadow-lg shadow-emerald-900/15 -translate-y-0.5'
+                    : 'bg-gradient-to-br from-navy-900 to-navy-800 text-white border-navy-800 shadow-lg shadow-navy-900/15 -translate-y-0.5'
+                  : isHistoryTile
+                    ? 'bg-emerald-50/55 border-emerald-200 hover:bg-emerald-50 text-emerald-900 shadow-sm'
+                    : 'surface-card surface-card-hover text-slate-700'
               }`}
             >
               <span
                 className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${STATUS_TILE_ACCENTS[st]}`}
               />
               <div
-                className={`text-[11px] font-medium truncate ${active ? 'text-sky-200' : 'text-slate-500'}`}
+                className={`text-[11px] font-medium truncate flex items-center gap-1 ${
+                  active
+                    ? isHistoryTile
+                      ? 'text-emerald-100'
+                      : 'text-sky-200'
+                    : isHistoryTile
+                      ? 'text-emerald-700'
+                      : 'text-slate-500'
+                }`}
               >
-                {label}
+                {isHistoryTile && <Archive className="w-3 h-3 shrink-0" />}
+                <span>{label}</span>
               </div>
               <div className="text-xl sm:text-2xl font-extrabold font-mono mt-0.5">
                 {count}
@@ -499,13 +551,13 @@ export const WorkOrdersPage: React.FC = () => {
           }}
           className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white"
         >
-          <option value="ALL">全部状态 ({kpis.totalOrders})</option>
-          <option value="UNACCEPTED">未验收待处理 ({kpis.pendingOrders})</option>
+          <option value="UNACCEPTED">全部在办工单 ({kpis.pendingOrders})</option>
           <option value="待派单">待派单 ({kpis.statusCounts['待派单']})</option>
           <option value="已派单">已派单 ({kpis.statusCounts['已派单']})</option>
           <option value="维修中">维修中 ({kpis.statusCounts['维修中']})</option>
           <option value="试车中">试车中 ({kpis.statusCounts['试车中']})</option>
-          <option value="已验收">已验收 ({kpis.statusCounts['已验收']})</option>
+          <option value="已验收">历史工单 · 已验收 ({kpis.acceptedOrders})</option>
+          <option value="ALL">含历史全部记录 ({kpis.totalOrders})</option>
         </select>
 
         <select
@@ -562,7 +614,7 @@ export const WorkOrdersPage: React.FC = () => {
         </div>
 
         {(scopeFilter !== 'ALL' ||
-          statusFilter !== 'ALL' ||
+          statusFilter !== 'UNACCEPTED' ||
           dueFilter !== 'ALL' ||
           engineFilter !== 'ALL' ||
           levelFilter !== 'ALL' ||
@@ -577,9 +629,19 @@ export const WorkOrdersPage: React.FC = () => {
         )}
 
         <span className="text-slate-400 ml-auto">
-          显示 <strong className="text-slate-700">{filteredOrders.length}</strong> /{' '}
-          {state.workOrders.length} 条 · 待处理{' '}
-          <strong className="text-amber-700">{kpis.pendingOrders}</strong> 条
+          {isViewingHistory ? (
+            <>
+              历史工单：显示{' '}
+              <strong className="text-emerald-700">{filteredOrders.length}</strong> /{' '}
+              {kpis.acceptedOrders} 条已验收
+            </>
+          ) : (
+            <>
+              显示 <strong className="text-slate-700">{filteredOrders.length}</strong> /{' '}
+              {kpis.pendingOrders} 条在办 · 历史已验收{' '}
+              <strong className="text-emerald-700">{kpis.acceptedOrders}</strong> 条
+            </>
+          )}
         </span>
       </div>
 

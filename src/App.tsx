@@ -486,13 +486,13 @@ const AppShell: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setShowMyInbox(false);
-                        setWorkOrderStatusPreset('ALL');
+                        setWorkOrderStatusPreset('UNACCEPTED');
                         setWorkOrderScopePreset('MINE_ASSIGNED');
                         setActiveMenu('workorders');
                       }}
                       className="text-xs font-semibold text-sky-700 hover:underline"
                     >
-                      在工单管理中查看全部「属于我」的工单 →
+                      在工单管理中查看全部「属于我」的待办工单 →
                     </button>
                   </div>
                 </div>

@@ -3,13 +3,13 @@ import {
   Activity,
   AlertTriangle,
   Anchor,
+  Archive,
   ArrowUpRight,
   BellRing,
   ChevronDown,
   ChevronUp,
   Clock,
   ClipboardCheck,
-  ClipboardList,
   Gauge,
   GitBranch,
   GraduationCap,
@@ -308,7 +308,7 @@ export const DashboardPage: React.FC = () => {
             type="button"
             onClick={() => {
               jumpToWorkOrdersView({
-                status: 'ALL',
+                status: 'UNACCEPTED',
                 scope:
                   myPendingAssignedOrders.length > 0 ? 'MINE_ASSIGNED' : 'ALL',
                 due: 'ALL',
@@ -551,37 +551,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* 4 项核心 KPI 实时遥测统计卡片 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {/* KPI 1: 工单总数 */}
-        <div
-          onClick={() => jumpToOrders('ALL')}
-          className="cursor-pointer rounded-2xl surface-card surface-card-hover p-5 relative overflow-hidden"
-        >
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-800 via-sky-600 to-cyan-400" />
-          <div className="flex items-start justify-between">
-            <div>
-              <div className="text-xs font-semibold text-slate-500">工单总数</div>
-              <div
-                data-testid="kpi-total-orders"
-                className="text-3xl font-extrabold font-mono text-navy-900 mt-2 tracking-tight"
-              >
-                {kpis.totalOrders}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-navy-800/10 to-sky-500/15 text-navy-800 border border-navy-800/10 flex items-center justify-center">
-              <ClipboardList className="w-5 h-5" />
-            </div>
-          </div>
-          <div className="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>
-              已验收闭环 <strong className="text-emerald-700">{kpis.acceptedOrders}</strong> 单
-            </span>
-            <span className="inline-flex items-center text-sky-700 font-semibold">
-              查看全部 <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
-            </span>
-          </div>
-        </div>
-
-        {/* KPI 2: 待处理工单数量（点击精确展示全部未验收 13 单并清除旧筛选） */}
+        {/* KPI 1: 当前待办工单总数（仅统计目前需处理工单，不含已验收） */}
         <div
           data-testid="kpi-pending-orders-card"
           onClick={() => jumpToOrders('UNACCEPTED')}
@@ -591,7 +561,7 @@ export const DashboardPage: React.FC = () => {
           <div className="flex items-start justify-between">
             <div>
               <div className="text-xs font-semibold text-slate-500">
-                待处理工单数量
+                当前在办工单（不含已验收）
               </div>
               <div
                 data-testid="kpi-pending-orders"
@@ -612,6 +582,43 @@ export const DashboardPage: React.FC = () => {
             <span>维修 <strong className="text-slate-700">{kpis.statusCounts['维修中']}</strong></span>
             <span>·</span>
             <span>试车 <strong className="text-slate-700">{kpis.statusCounts['试车中']}</strong></span>
+          </div>
+        </div>
+
+        {/* KPI 2: 历史工单（已验收归档总数，独立记录） */}
+        <div
+          data-testid="kpi-history-orders-card"
+          onClick={() => jumpToOrders('已验收')}
+          className="cursor-pointer rounded-2xl surface-card surface-card-hover p-5 relative overflow-hidden"
+        >
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="text-xs font-semibold text-slate-500">
+                历史工单（已验收）
+              </div>
+              <div
+                data-testid="kpi-history-orders"
+                className="text-3xl font-extrabold font-mono text-emerald-700 mt-2 tracking-tight"
+              >
+                {kpis.acceptedOrders}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-50 text-emerald-700 border border-emerald-200/60 flex items-center justify-center">
+              <Archive className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <span>
+              累计总建档{' '}
+              <strong data-testid="kpi-total-orders" className="text-slate-700">
+                {kpis.totalOrders}
+              </strong>{' '}
+              单
+            </span>
+            <span className="inline-flex items-center text-emerald-700 font-semibold">
+              查看历史 <ArrowUpRight className="w-3.5 h-3.5 ml-0.5" />
+            </span>
           </div>
         </div>
 
