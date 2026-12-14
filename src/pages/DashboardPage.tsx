@@ -1,11 +1,14 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
   BellRing,
+  ChevronDown,
+  ChevronUp,
   Clock,
   ClipboardCheck,
   ClipboardList,
+  GitBranch,
   Hourglass,
   RotateCcw,
   Star,
@@ -38,6 +41,23 @@ import {
   SkillLevelBadge,
   StatusBadge,
 } from '../components/Badges';
+import { WorkOrderFlowchart } from '../components/WorkOrderFlowchart';
+import {
+  getRelevantWorkOrdersForUser,
+  getUserOrderRelations,
+  type UserRelationBadge,
+} from '../utils/flowchart';
+import { hasPermission } from '../utils/rbac';
+
+type PersonalFlowTab = 'assigned_pending' | 'approval' | 'reported' | 'all_mine';
+
+const RELATION_CHIP_CLASS: Record<UserRelationBadge['tone'], string> = {
+  sky: 'bg-sky-600 text-white',
+  amber: 'bg-amber-100 text-amber-900 border border-amber-300',
+  purple: 'bg-purple-100 text-purple-900 border border-purple-300',
+  emerald: 'bg-emerald-100 text-emerald-900 border border-emerald-300',
+  slate: 'bg-slate-100 text-slate-700 border border-slate-200',
+};
 
 const STATUS_BAR_COLORS: Record<WorkOrderStatus, string> = {
   待派单: '#f59e0b',
@@ -105,6 +125,85 @@ export const DashboardPage: React.FC = () => {
     [state.workOrders]
   );
 
+  // 与当前登录人对应的维修事件（指派给我 / 待我派工验收 / 我报修的 / 全部与我相关）
+  const relevantOrders = useMemo(
+    () =>
+      getRelevantWorkOrdersForUser(
+        state.workOrders,
+        currentUser,
+        newlyAssignedOrderIds
+      ),
+    [state.workOrders, currentUser, newlyAssignedOrderIds]
+  );
+
+  const canApprove =
+    hasPermission(currentUser, 'dispatch_workorder') ||
+    hasPermission(currentUser, 'accept_workorder');
+
+  const [personalTab, setPersonalTab] =
+    useState<PersonalFlowTab>('assigned_pending');
+  const [expandedFlowOrderId, setExpandedFlowOrderId] = useState<string | null>(
+    null
+  );
+  const lastUserIdRef = useRef<string | null>(null);
+  const lastNewlyAssignedKeyRef = useRef<string>('');
+
+  // 切换登录账号时自动定位到最有价值的默认视角（避免干扰用户手动切换标签）
+  useEffect(() => {
+    if (lastUserIdRef.current === currentUser.id) return;
+    lastUserIdRef.current = currentUser.id;
+    if (relevantOrders.assignedPending.length > 0) {
+      setPersonalTab('assigned_pending');
+    } else if (canApprove && relevantOrders.approvalPending.length > 0) {
+      setPersonalTab('approval');
+    } else if (relevantOrders.reportedAll.length > 0) {
+      setPersonalTab('reported');
+    } else {
+      setPersonalTab('all_mine');
+    }
+    setExpandedFlowOrderId(null);
+  }, [
+    currentUser.id,
+    canApprove,
+    relevantOrders.assignedPending.length,
+    relevantOrders.approvalPending.length,
+    relevantOrders.reportedAll.length,
+  ]);
+
+  // 实时收到新派工时，立即切回「指派给我待办」并原地展开最新指派工单的完整流程图
+  useEffect(() => {
+    const key = newlyAssignedOrderIds.join(',');
+    if (key && key !== lastNewlyAssignedKeyRef.current) {
+      lastNewlyAssignedKeyRef.current = key;
+      setPersonalTab('assigned_pending');
+      setExpandedFlowOrderId(newlyAssignedOrderIds[0]);
+    } else if (!key) {
+      lastNewlyAssignedKeyRef.current = '';
+    }
+  }, [newlyAssignedOrderIds]);
+
+  const displayedPersonalOrders = useMemo(() => {
+    switch (personalTab) {
+      case 'assigned_pending':
+        return relevantOrders.assignedPending;
+      case 'approval':
+        return relevantOrders.approvalPending;
+      case 'reported':
+        return relevantOrders.reportedAll;
+      case 'all_mine':
+      default:
+        return relevantOrders.allRelevant;
+    }
+  }, [personalTab, relevantOrders]);
+
+  const expandedOrder = useMemo(
+    () =>
+      expandedFlowOrderId
+        ? state.workOrders.find((w) => w.id === expandedFlowOrderId) || null
+        : null,
+    [state.workOrders, expandedFlowOrderId]
+  );
+
   const jumpToOrders = (status: WorkOrderStatus | 'ALL') => {
     setWorkOrderStatusPreset(status);
     setActiveMenu('workorders');
@@ -130,93 +229,289 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 专属置顶区：指派给当前登录人的待办工单（属于我） */}
-      {myPendingAssignedOrders.length > 0 && (
+      {/* 专属置顶区：对应人员的维修事件与实时可视化流程图 */}
+      <div
+        data-testid="my-flowcharts-section"
+        className={`rounded-xl border-2 shadow-sm overflow-hidden ${
+          myPendingAssignedOrders.length > 0
+            ? 'border-sky-300 bg-gradient-to-r from-sky-50 via-white to-indigo-50/40'
+            : 'border-slate-200 bg-white'
+        }`}
+      >
         <div
-          data-testid="my-assigned-dashboard-card"
-          className="rounded-xl border-2 border-sky-300 bg-gradient-to-r from-sky-50 via-white to-indigo-50/40 shadow-sm overflow-hidden"
+          data-testid={
+            myPendingAssignedOrders.length > 0
+              ? 'my-assigned-dashboard-card'
+              : undefined
+          }
+          className={`px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 ${
+            myPendingAssignedOrders.length > 0
+              ? 'bg-sky-600 text-white border-sky-200/80'
+              : 'bg-navy-900 text-white border-navy-800'
+          }`}
         >
-          <div className="px-5 py-3.5 border-b border-sky-200/80 flex flex-wrap items-center justify-between gap-2 bg-sky-600 text-white">
-            <div className="flex items-center gap-2">
-              {newlyAssignedOrderIds.length > 0 ? (
-                <BellRing className="w-4 h-4 text-amber-300 animate-bounce" />
-              ) : (
-                <UserCheck className="w-4 h-4 text-sky-100" />
-              )}
-              <span className="text-sm font-bold">
-                指派给【{currentUser.name}】的专属工单（属于我 · 共 {myPendingAssignedOrders.length} 单待处理）
+          <div className="flex flex-wrap items-center gap-2">
+            {newlyAssignedOrderIds.length > 0 ? (
+              <BellRing className="w-4 h-4 text-amber-300 animate-bounce" />
+            ) : myPendingAssignedOrders.length > 0 ? (
+              <UserCheck className="w-4 h-4 text-sky-100" />
+            ) : (
+              <GitBranch className="w-4 h-4 text-sky-300" />
+            )}
+            <span className="text-sm font-bold">
+              {myPendingAssignedOrders.length > 0
+                ? `指派给【${currentUser.name}】的专属工单与维修流程图（属于我 · 共 ${myPendingAssignedOrders.length} 单待处理）`
+                : `【${currentUser.name}】的专属维修事件与实时流程图（共 ${relevantOrders.allRelevant.length} 条关联事件）`}
+            </span>
+            {newlyAssignedOrderIds.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-bold">
+                刚刚新指派 {newlyAssignedOrderIds.length} 单
               </span>
-              {newlyAssignedOrderIds.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[11px] font-bold">
-                  刚刚新指派 {newlyAssignedOrderIds.length} 单
-                </span>
-              )}
-            </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setWorkOrderStatusPreset('ALL');
+              setWorkOrderScopePreset(
+                myPendingAssignedOrders.length > 0 ? 'MINE_ASSIGNED' : 'ALL'
+              );
+              setActiveMenu('workorders');
+            }}
+            className="text-xs font-semibold text-sky-100 hover:text-white hover:underline"
+          >
+            {myPendingAssignedOrders.length > 0
+              ? '进入「指派给我的」全部任务 →'
+              : '前往工单中心查看全部流程图 →'}
+          </button>
+        </div>
+
+        {/* 对应人员视角快速切换条 */}
+        <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => {
-                setWorkOrderStatusPreset('ALL');
-                setWorkOrderScopePreset('MINE_ASSIGNED');
-                setActiveMenu('workorders');
-              }}
-              className="text-xs font-semibold text-sky-100 hover:text-white hover:underline"
+              data-testid="flow-tab-assigned"
+              onClick={() => setPersonalTab('assigned_pending')}
+              className={`px-3 py-1.5 rounded-lg font-semibold border transition ${
+                personalTab === 'assigned_pending'
+                  ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-sky-50'
+              }`}
             >
-              进入「指派给我的」全部任务 →
+              指派给我待办 ({relevantOrders.assignedPending.length})
+            </button>
+            {canApprove && (
+              <button
+                type="button"
+                data-testid="flow-tab-approval"
+                onClick={() => setPersonalTab('approval')}
+                className={`px-3 py-1.5 rounded-lg font-semibold border transition ${
+                  personalTab === 'approval'
+                    ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50'
+                }`}
+              >
+                待我派工 / 验收 ({relevantOrders.approvalPending.length})
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="flow-tab-reported"
+              onClick={() => setPersonalTab('reported')}
+              className={`px-3 py-1.5 rounded-lg font-semibold border transition ${
+                personalTab === 'reported'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'
+              }`}
+            >
+              我报修的 ({relevantOrders.reportedAll.length})
+            </button>
+            <button
+              type="button"
+              data-testid="flow-tab-all"
+              onClick={() => setPersonalTab('all_mine')}
+              className={`px-3 py-1.5 rounded-lg font-semibold border transition ${
+                personalTab === 'all_mine'
+                  ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              全部与我相关 ({relevantOrders.allRelevant.length})
             </button>
           </div>
-          <div className="p-3.5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {myPendingAssignedOrders.map((wo) => {
-              const isNew = newlyAssignedOrderIds.includes(wo.id);
-              const eng = state.engines.find((e) => e.id === wo.engineId);
-              const flt = state.faults.find((f) => f.id === wo.faultId);
-              return (
-                <div
-                  key={wo.id}
-                  onClick={() => openWorkOrderDirectly(wo.id)}
-                  className={`cursor-pointer rounded-xl border p-3.5 bg-white transition hover:shadow-md ${
-                    isNew
-                      ? 'border-amber-400 ring-2 ring-amber-400/30'
-                      : 'border-sky-200 hover:border-sky-400'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="px-2 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">
-                        属于我
-                      </span>
-                      {isNew && (
-                        <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold animate-pulse">
-                          NEW 新指派
-                        </span>
-                      )}
-                      <span className="font-mono text-xs font-bold text-navy-900">
-                        {wo.orderNo}
-                      </span>
-                    </div>
-                    <StatusBadge status={wo.status} />
-                  </div>
-                  <div className="text-xs font-semibold text-slate-800 mt-2 line-clamp-1">
-                    {eng?.name} · {flt?.faultName || wo.faultId}
-                  </div>
-                  <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-                    <div className="flex items-center gap-1.5">
-                      <FaultLevelBadge level={wo.faultLevel} />
-                      <PriorityBadge priority={wo.priority} />
-                    </div>
-                    <span className="text-sky-700 font-semibold">
-                      {wo.status === '已派单'
-                        ? '立即接单开工 →'
-                        : wo.status === '维修中'
-                          ? '填报提请试车 →'
-                          : '查看进度 →'}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <span className="text-[11px] text-slate-500">
+            每个维修事件均自动生成专属流程图，点击「展开完整流程图」可查看决策分支与回退回路
+          </span>
         </div>
-      )}
+
+        {/* 对应人员维修事件卡片列表（直接内嵌实时流程图） */}
+        <div className="p-4 space-y-4">
+          {displayedPersonalOrders.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 py-7 px-4 text-center space-y-1.5">
+              <GitBranch className="w-6 h-6 text-slate-300 mx-auto" />
+              <div className="text-xs font-semibold text-slate-600">
+                当前视角下暂无与【{currentUser.name}】对应的维修事件
+              </div>
+              <div className="text-[11px] text-slate-400">
+                一旦有新工单指派给您或由您报修，系统将在此处无需刷新实时展示该事件及其完整维修流程图。
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              {displayedPersonalOrders.slice(0, 6).map((wo) => {
+                const isNew = newlyAssignedOrderIds.includes(wo.id);
+                const isMine = wo.assigneeId === currentUser.id;
+                const isExpanded = expandedFlowOrderId === wo.id;
+                const eng = state.engines.find((e) => e.id === wo.engineId);
+                const flt = state.faults.find((f) => f.id === wo.faultId);
+                const rels = getUserOrderRelations(wo, currentUser);
+
+                return (
+                  <div
+                    key={wo.id}
+                    data-testid={`personal-flow-card-${wo.orderNo}`}
+                    className={`rounded-xl border p-3.5 bg-white transition flex flex-col justify-between gap-3 ${
+                      isNew
+                        ? 'border-amber-400 ring-2 ring-amber-400/35 shadow-sm'
+                        : isExpanded
+                          ? 'border-sky-500 ring-2 ring-sky-500/20 shadow-sm'
+                          : isMine
+                            ? 'border-sky-200 hover:border-sky-400 hover:shadow-sm'
+                            : 'border-slate-200 hover:border-slate-300 hover:shadow-sm'
+                    }`}
+                  >
+                    <div className="space-y-2.5">
+                      {/* 顶部编号与归属徽标 */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {isMine && (
+                            <span className="px-2 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">
+                              属于我
+                            </span>
+                          )}
+                          {isNew && (
+                            <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold animate-pulse">
+                              NEW 新指派
+                            </span>
+                          )}
+                          {rels
+                            .filter((r) => r.type !== 'assigned')
+                            .map((r) => (
+                              <span
+                                key={r.type}
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${RELATION_CHIP_CLASS[r.tone]}`}
+                              >
+                                {r.label}
+                              </span>
+                            ))}
+                          <span className="font-mono text-xs font-bold text-navy-900">
+                            {wo.orderNo}
+                          </span>
+                        </div>
+                        <StatusBadge status={wo.status} />
+                      </div>
+
+                      {/* 设备与故障摘要 */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-semibold text-slate-800 line-clamp-1">
+                          {eng?.name} · {flt?.faultName || wo.faultId}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <FaultLevelBadge level={wo.faultLevel} />
+                          <PriorityBadge priority={wo.priority} />
+                        </div>
+                      </div>
+
+                      {/* 直接内嵌该维修事件的紧凑可视化流程图 */}
+                      <WorkOrderFlowchart
+                        order={wo}
+                        currentUser={currentUser}
+                        engines={state.engines}
+                        systems={state.systems}
+                        components={state.components}
+                        faults={state.faults}
+                        variant="compact"
+                      />
+                    </div>
+
+                    {/* 卡片底部操作条：原地展开完整流程图 / 直接处理 */}
+                    <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        data-testid={`btn-expand-flow-${wo.orderNo}`}
+                        onClick={() =>
+                          setExpandedFlowOrderId((prev) =>
+                            prev === wo.id ? null : wo.id
+                          )
+                        }
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold border transition ${
+                          isExpanded
+                            ? 'bg-sky-600 text-white border-sky-600'
+                            : 'bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100'
+                        }`}
+                      >
+                        <GitBranch className="w-3 h-3" />
+                        {isExpanded ? '收起完整流程图' : '展开完整流程图'}
+                        {isExpanded ? (
+                          <ChevronUp className="w-3 h-3" />
+                        ) : (
+                          <ChevronDown className="w-3 h-3" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => openWorkOrderDirectly(wo.id)}
+                        className="text-sky-700 hover:text-navy-900 font-semibold hover:underline"
+                      >
+                        {wo.status === '待派单'
+                          ? '去按等级派工 →'
+                          : wo.status === '已派单' && isMine
+                            ? '立即接单开工 →'
+                            : wo.status === '维修中' && isMine
+                              ? '填报提请试车 →'
+                              : wo.status === '试车中' && canApprove
+                                ? '主持试车验收 →'
+                                : '查看工单详情 →'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 原地展开选中事件的完整 SVG 决策 + SOP 工艺流程图 */}
+          {expandedOrder && (
+            <div className="pt-1">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-bold text-navy-900 flex items-center gap-1.5">
+                  <GitBranch className="w-4 h-4 text-sky-600" />
+                  正在查看完整维修流程图：{expandedOrder.orderNo}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setExpandedFlowOrderId(null)}
+                  className="text-xs text-slate-500 hover:text-slate-800 hover:underline"
+                >
+                  收起大图
+                </button>
+              </div>
+              <WorkOrderFlowchart
+                order={expandedOrder}
+                currentUser={currentUser}
+                engines={state.engines}
+                systems={state.systems}
+                components={state.components}
+                faults={state.faults}
+                variant="full"
+                onOpenDetail={(id) => openWorkOrderDirectly(id)}
+              />
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* 4 项核心 KPI 实时统计卡片 */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -563,7 +858,7 @@ export const DashboardPage: React.FC = () => {
               return (
                 <div
                   key={wo.id}
-                  onClick={() => jumpToOrders(wo.status)}
+                  onClick={() => openWorkOrderDirectly(wo.id)}
                   className="px-5 py-3 hover:bg-sky-50/40 cursor-pointer flex flex-wrap items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">

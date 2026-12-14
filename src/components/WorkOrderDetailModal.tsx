@@ -22,11 +22,8 @@ import {
   SkillLevelBadge,
   StatusBadge,
 } from './Badges';
-import {
-  ALLOWED_TRANSITIONS,
-  WORK_ORDER_FLOW_STEPS,
-  getEligibleDispatchPersonnel,
-} from '../utils/stateMachine';
+import { WorkOrderFlowchart } from './WorkOrderFlowchart';
+import { getEligibleDispatchPersonnel } from '../utils/stateMachine';
 import { getPermissionDenyReason, hasPermission } from '../utils/rbac';
 
 interface Props {
@@ -114,8 +111,6 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     currentUser.role === 'technician' &&
     Boolean(order.assigneeId) &&
     order.assigneeId !== currentUser.id;
-
-  const currentStepIdx = WORK_ORDER_FLOW_STEPS.indexOf(order.status);
 
   const handleStepClick = (targetStatus: WorkOrderStatus) => {
     if (targetStatus === order.status) {
@@ -230,69 +225,18 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
 
         {/* 内容滚动区 */}
         <div className="p-5 overflow-y-auto space-y-5 text-xs">
-          {/* F5 状态机流程可视化条（支持点击任意状态节点验证非法跳步自动拦截） */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-semibold text-slate-800">
-                工单状态机流转控制（点击非相邻节点可验证「非法跳步自动拦截」）
-              </div>
-              <div className="text-[11px] text-slate-500">
-                当前允许流转目标：
-                {ALLOWED_TRANSITIONS[order.status].length > 0 ? (
-                  <strong className="text-navy-800">
-                    {ALLOWED_TRANSITIONS[order.status].join(' / ')}
-                  </strong>
-                ) : (
-                  <strong className="text-emerald-700">终态锁定（无后续流转）</strong>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-5 gap-2">
-              {WORK_ORDER_FLOW_STEPS.map((step, idx) => {
-                const isCurrent = step === order.status;
-                const isCompleted = idx < currentStepIdx;
-                const isAllowedNext =
-                  ALLOWED_TRANSITIONS[order.status].includes(step);
-
-                return (
-                  <button
-                    key={step}
-                    type="button"
-                    onClick={() => handleStepClick(step)}
-                    title={
-                      isCurrent
-                        ? '当前状态'
-                        : isAllowedNext
-                          ? `合法流转目标：${step}`
-                          : `点击测试非法跳步拦截（${order.status} → ${step}）`
-                    }
-                    className={`relative rounded-lg px-2.5 py-2.5 border text-left transition ${
-                      isCurrent
-                        ? 'bg-navy-800 text-white border-navy-800 shadow-sm ring-2 ring-navy-600/20'
-                        : isCompleted
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-300'
-                          : isAllowedNext
-                            ? 'bg-sky-50 text-sky-900 border-sky-300 border-dashed hover:bg-sky-100'
-                            : 'bg-white text-slate-400 border-slate-200 hover:border-rose-300 hover:text-rose-600'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono opacity-75">
-                        0{idx + 1}
-                      </span>
-                      {isCompleted && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      )}
-                      {!isCurrent && !isCompleted && !isAllowedNext && (
-                        <Lock className="w-3 h-3 opacity-60" />
-                      )}
-                    </div>
-                    <div className="font-semibold mt-1 text-xs">{step}</div>
-                  </button>
-                );
-              })}
-            </div>
+          {/* 完整维修事件动态流程图（含五态决策分支、试车回退回路、专属故障 SOP 工艺流程，点击非相邻节点可验证 F5 非法跳步拦截） */}
+          <div className="space-y-3">
+            <WorkOrderFlowchart
+              order={order}
+              currentUser={currentUser}
+              engines={state.engines}
+              systems={state.systems}
+              components={state.components}
+              faults={state.faults}
+              variant="full"
+              onSelectStep={handleStepClick}
+            />
 
             {guardBanner && (
               <div

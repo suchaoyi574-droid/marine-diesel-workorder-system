@@ -43,6 +43,11 @@ import {
   resetLocalPassword,
   verifyLocalLogin,
 } from '../utils/auth';
+import {
+  buildWorkOrderFlowchartModel,
+  getRelevantWorkOrdersForUser,
+  parseTroubleshootingSteps,
+} from '../utils/flowchart';
 import type { WorkOrder, WorkOrderStatus } from '../types';
 
 function makeMemoryStorage() {
@@ -470,6 +475,97 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
       expect(reloaded.workOrders).toHaveLength(5);
       expect(reloaded.engines).toHaveLength(3);
       expect(reloaded.spareCatalog).toHaveLength(15);
+    });
+  });
+
+  // ================= 维修事件动态流程图与对应人员页面映射 =================
+  describe('维修事件专属流程图与对应人员视角：五态决策图、回退回路与故障 SOP 步骤', () => {
+    it('应正确解析每个故障事件专属的排故 SOP 步骤列表，并在无步骤时回退到标准流程', () => {
+      const steps1 = parseTroubleshootingSteps(
+        '1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能'
+      );
+      expect(steps1).toEqual([
+        '停机拆检',
+        '测量磨损量与间隙',
+        '更换磨损组件',
+        '复装调整间隙',
+        '试车验证性能',
+      ]);
+
+      const fallback = parseTroubleshootingSteps('');
+      expect(fallback.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it('应对不同角色和不同状态的工单生成精准的流程图节点状态、责任归属与待处理提示', () => {
+      const supervisor = SEED_PERSONNEL.find((p) => p.id === 'ST-02')!;
+      const juniorTech = SEED_PERSONNEL.find((p) => p.id === 'ST-11')!;
+      const pendingOrder = SEED_WORK_ORDERS.find((w) => w.status === '待派单')!;
+
+      // 待派单：主管视角提示「待您按等级派工」，进度 20%
+      const supModel = buildWorkOrderFlowchartModel({
+        order: pendingOrder,
+        currentUser: supervisor,
+        engines: SEED_ENGINES,
+        systems: SEED_SYSTEMS,
+        components: SEED_COMPONENTS,
+        faults: SEED_FAULTS,
+      });
+      expect(supModel.progressPercent).toBe(20);
+      expect(supModel.needsMyActionNow).toBe(true);
+      expect(supModel.primaryActionHint).toContain('派工');
+      expect(supModel.relations.some((r) => r.type === 'need_dispatch')).toBe(
+        true
+      );
+      expect(supModel.sopSteps.every((s) => s.state === 'pending')).toBe(true);
+
+      // 派工给赵工后：赵工视角立即标记「属于我 · 承修人」且第 2 节点提示「待您接单开工」
+      const dispatchedRes = applyStatusTransition(pendingOrder, '已派单', {
+        operator: supervisor,
+        assignee: juniorTech,
+      });
+      expect(dispatchedRes.success).toBe(true);
+      if (!dispatchedRes.success) return;
+
+      const techModel = buildWorkOrderFlowchartModel({
+        order: dispatchedRes.order,
+        currentUser: juniorTech,
+        engines: SEED_ENGINES,
+        systems: SEED_SYSTEMS,
+        components: SEED_COMPONENTS,
+        faults: SEED_FAULTS,
+      });
+      expect(techModel.progressPercent).toBe(40);
+      expect(techModel.needsMyActionNow).toBe(true);
+      expect(techModel.primaryActionHint).toContain('接单开工');
+      expect(techModel.relations.some((r) => r.type === 'assigned')).toBe(true);
+      expect(techModel.stages[0].state).toBe('completed');
+      expect(techModel.stages[1].state).toBe('current');
+      expect(techModel.stages[1].needsMyAction).toBe(true);
+
+      // 对应人员筛选工具应将新指派工单置顶放入赵工的 assignedPending 列表
+      const updatedOrders = SEED_WORK_ORDERS.map((w) =>
+        w.id === pendingOrder.id ? dispatchedRes.order : w
+      );
+      const relevant = getRelevantWorkOrdersForUser(
+        updatedOrders,
+        juniorTech,
+        [dispatchedRes.order.id]
+      );
+      expect(relevant.assignedPending[0]?.id).toBe(dispatchedRes.order.id);
+      expect(relevant.allRelevant[0]?.id).toBe(dispatchedRes.order.id);
+
+      // 已验收工单：5 个主节点全部已完成/终态，SOP 全部工序 done，进度 100%
+      const acceptedOrder = SEED_WORK_ORDERS.find((w) => w.status === '已验收')!;
+      const accModel = buildWorkOrderFlowchartModel({
+        order: acceptedOrder,
+        currentUser: supervisor,
+        engines: SEED_ENGINES,
+        systems: SEED_SYSTEMS,
+        components: SEED_COMPONENTS,
+        faults: SEED_FAULTS,
+      });
+      expect(accModel.progressPercent).toBe(100);
+      expect(accModel.sopSteps.every((s) => s.state === 'done')).toBe(true);
     });
   });
 });

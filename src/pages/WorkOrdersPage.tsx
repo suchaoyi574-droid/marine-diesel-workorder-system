@@ -3,6 +3,7 @@ import {
   ClipboardList,
   Eye,
   Filter,
+  GitBranch,
   Plus,
   RotateCcw,
   Search,
@@ -21,6 +22,7 @@ import {
 } from '../components/Badges';
 import { CreateWorkOrderModal } from '../components/CreateWorkOrderModal';
 import { WorkOrderDetailModal } from '../components/WorkOrderDetailModal';
+import { WorkOrderFlowchart } from '../components/WorkOrderFlowchart';
 import { computeDashboardKPIs } from '../utils/kpi';
 import { getPermissionDenyReason, hasPermission } from '../utils/rbac';
 
@@ -61,6 +63,15 @@ export const WorkOrdersPage: React.FC = () => {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
+  const [expandedFlowIds, setExpandedFlowIds] = useState<string[]>([]);
+
+  const toggleRowFlowchart = (orderId: string) => {
+    setExpandedFlowIds((prev) =>
+      prev.includes(orderId)
+        ? prev.filter((id) => id !== orderId)
+        : [...prev, orderId]
+    );
+  };
 
   // 同步来自数据看板或顶栏点击跳转的状态与归属视角预设
   useEffect(() => {
@@ -70,6 +81,19 @@ export const WorkOrdersPage: React.FC = () => {
   useEffect(() => {
     setScopeFilter(workOrderScopePreset);
   }, [workOrderScopePreset]);
+
+  // 切换到「指派给我的」或收到新指派时，自动展开首条待办工单的完整流程图，进入页面即可看见
+  useEffect(() => {
+    if (scopeFilter === 'MINE_ASSIGNED' && myPendingAssignedOrders.length > 0) {
+      const targetId =
+        newlyAssignedOrderIds.find((id) =>
+          myPendingAssignedOrders.some((w) => w.id === id)
+        ) || myPendingAssignedOrders[0].id;
+      setExpandedFlowIds((prev) =>
+        prev.includes(targetId) ? prev : [targetId, ...prev]
+      );
+    }
+  }, [scopeFilter, myPendingAssignedOrders, newlyAssignedOrderIds]);
 
   useEffect(() => {
     if (focusedWorkOrderId) {
@@ -280,8 +304,27 @@ export const WorkOrdersPage: React.FC = () => {
         </button>
         {myPendingAssignedOrders.length > 0 && scopeFilter === 'ALL' && (
           <span className="text-[11px] text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5">
-            提示：列表中带有蓝色左边框与「属于我」标识的工单均已自动置顶，归属您本人承修
+            提示：带有蓝色左边框与「属于我」标识的工单已自动置顶；点击任意行的「流程图」可展开该维修事件的完整流程图
           </span>
+        )}
+        {filteredOrders.length > 0 && (
+          <button
+            type="button"
+            data-testid="btn-toggle-all-flowcharts"
+            onClick={() => {
+              const visibleIds = filteredOrders.map((w) => w.id);
+              const allOpen = visibleIds.every((id) =>
+                expandedFlowIds.includes(id)
+              );
+              setExpandedFlowIds(allOpen ? [] : visibleIds);
+            }}
+            className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-200 bg-white text-sky-800 hover:bg-sky-50 font-semibold"
+          >
+            <GitBranch className="w-3.5 h-3.5" />
+            {filteredOrders.every((w) => expandedFlowIds.includes(w.id))
+              ? '收起全部流程图'
+              : '展开当前列表流程图'}
+          </button>
         )}
       </div>
 
@@ -434,19 +477,20 @@ export const WorkOrdersPage: React.FC = () => {
                   const flt = faultMap.get(wo.faultId);
                   const isMine = wo.assigneeId === currentUser.id;
                   const isNewlyAssigned = newlyAssignedOrderIds.includes(wo.id);
+                  const isFlowExpanded = expandedFlowIds.includes(wo.id);
 
                   return (
-                    <tr
-                      key={wo.id}
-                      data-testid={isMine ? `my-order-row-${wo.orderNo}` : undefined}
-                      className={`transition align-top ${
-                        isNewlyAssigned
-                          ? 'bg-amber-50/75 border-l-4 border-l-amber-500 hover:bg-amber-50'
-                          : isMine
-                            ? 'bg-sky-50/55 border-l-4 border-l-sky-600 hover:bg-sky-50'
-                            : 'hover:bg-sky-50/35'
-                      }`}
-                    >
+                    <React.Fragment key={wo.id}>
+                      <tr
+                        data-testid={isMine ? `my-order-row-${wo.orderNo}` : undefined}
+                        className={`transition align-top ${
+                          isNewlyAssigned
+                            ? 'bg-amber-50/75 border-l-4 border-l-amber-500 hover:bg-amber-50'
+                            : isMine
+                              ? 'bg-sky-50/55 border-l-4 border-l-sky-600 hover:bg-sky-50'
+                              : 'hover:bg-sky-50/35'
+                        }`}
+                      >
                       <td className="py-3 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <button
@@ -533,6 +577,15 @@ export const WorkOrdersPage: React.FC = () => {
 
                       <td className="py-3 px-3 whitespace-nowrap">
                         <StatusBadge status={wo.status} />
+                        <WorkOrderFlowchart
+                          order={wo}
+                          currentUser={currentUser}
+                          engines={state.engines}
+                          systems={state.systems}
+                          components={state.components}
+                          faults={state.faults}
+                          variant="mini"
+                        />
                         {wo.status === '已验收' && (
                           <div className="text-[11px] text-emerald-700 mt-1 font-mono">
                             {wo.repairHours}h · ★{wo.satisfactionScore}
@@ -641,6 +694,20 @@ export const WorkOrdersPage: React.FC = () => {
 
                           <button
                             type="button"
+                            data-testid={`btn-row-flowchart-${wo.orderNo}`}
+                            onClick={() => toggleRowFlowchart(wo.id)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border font-medium transition ${
+                              isFlowExpanded
+                                ? 'bg-sky-600 text-white border-sky-600'
+                                : 'border-sky-200 bg-sky-50/70 text-sky-800 hover:bg-sky-100'
+                            }`}
+                          >
+                            <GitBranch className="w-3.5 h-3.5" />
+                            {isFlowExpanded ? '收起图' : '流程图'}
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => openDetail(wo.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
                           >
@@ -650,6 +717,23 @@ export const WorkOrdersPage: React.FC = () => {
                         </div>
                       </td>
                     </tr>
+                    {isFlowExpanded && (
+                      <tr className="bg-slate-50/70">
+                        <td colSpan={7} className="px-4 py-3.5">
+                          <WorkOrderFlowchart
+                            order={wo}
+                            currentUser={currentUser}
+                            engines={state.engines}
+                            systems={state.systems}
+                            components={state.components}
+                            faults={state.faults}
+                            variant="full"
+                            onOpenDetail={(id) => openDetail(id)}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   );
                 })
               )}
