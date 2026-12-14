@@ -7,6 +7,7 @@ import type {
   Personnel,
   Priority,
   SkillLevel,
+  SparePartCatalogItem,
   SparePartItem,
   SystemBackupPayload,
   UserRole,
@@ -185,6 +186,8 @@ export function exportWorkOrdersToCsv(
     '一级系统',
     '二级部件ID',
     '二级部件',
+    '缸号/单元位置',
+    '报修时运行小时(RH)',
     '故障ID',
     '故障名称',
     '故障等级',
@@ -214,6 +217,8 @@ export function exportWorkOrdersToCsv(
     sysMap.get(w.systemId) || w.systemId,
     w.componentId,
     cmpMap.get(w.componentId) || w.componentId,
+    w.cylinderUnit || '',
+    w.engineRunningHours ?? '',
     w.faultId,
     fltMap.get(w.faultId) || w.faultId,
     w.faultLevel,
@@ -234,6 +239,31 @@ export function exportWorkOrdersToCsv(
     w.updatedAt,
   ]);
 
+  return buildCsvContent(headers, rows);
+}
+
+/**
+ * 补齐 F7：导出船用备件库存台账 CSV（带 UTF-8 BOM）
+ */
+export function exportSpareCatalogToCsv(spares: SparePartCatalogItem[]): string {
+  const headers = [
+    '备件编码',
+    '备件名称',
+    '适用机型',
+    '规格型号',
+    '当前库存数量',
+    '单位',
+    '库存状态',
+  ];
+  const rows = spares.map((sp) => [
+    sp.partCode,
+    sp.partName,
+    sp.applicableEngine,
+    sp.spec,
+    sp.stockQuantity,
+    sp.unit,
+    sp.stockQuantity <= 0 ? '缺货' : sp.stockQuantity <= 3 ? '偏低' : '充足',
+  ]);
   return buildCsvContent(headers, rows);
 }
 

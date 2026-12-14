@@ -8,8 +8,16 @@ import type {
   UserAccountMeta,
 } from '../types';
 
+export function isStaticOfflineMode(): boolean {
+  if (typeof window === 'undefined') return true;
+  if (import.meta.env?.VITE_STATIC_DEMO === 'true') return true;
+  if (window.location.protocol === 'file:') return true;
+  if (window.location.hostname.endsWith('.github.io')) return true;
+  return false;
+}
+
 function canUseBackendApi(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (isStaticOfflineMode()) return false;
   return (
     window.location.protocol === 'http:' ||
     window.location.protocol === 'https:'

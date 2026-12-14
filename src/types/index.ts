@@ -44,6 +44,7 @@ export interface EngineModel {
   manufacturer: string;
   commissionDate: string;
   runningHours: number;
+  nextOverhaulHours?: number;
   lastOverhaulDate: string;
   nextMaintenanceDate: string;
   status: EquipmentStatus;
@@ -140,6 +141,15 @@ export interface StatusLogEntry {
   isRollback?: boolean;
 }
 
+export interface TrialThermalMetrics {
+  exhaustTempC?: number;
+  pmaxBar?: number;
+  pcompBar?: number;
+  scavengePressureBar?: number;
+  lubeOilPressureBar?: number;
+  lubeOilTempC?: number;
+}
+
 export interface WorkOrder {
   id: string;
   /** 字段1: 工单编号 */
@@ -150,6 +160,10 @@ export interface WorkOrder {
   systemId: string;
   /** 字段4: 二级部件ID */
   componentId: string;
+  /** 缸号/单元号精确位置（如 #2 缸、A4 缸、T/C #1） */
+  cylinderUnit?: string;
+  /** 报修/完工时主机累计运转小时数 (RH) */
+  engineRunningHours?: number;
   /** 字段5: 标准故障ID */
   faultId: string;
   /** 字段6: 故障等级（自动匹配） */
@@ -174,10 +188,16 @@ export interface WorkOrder {
   assigneeSkillLevel?: SkillLevel;
   dispatchedAt?: string;
   startedAt?: string;
+  /** 开工前安全许可 / LOTO 挂牌上锁核查项 */
+  lotoChecklist?: string[];
   submittedForTestAt?: string;
   acceptedAt?: string;
   repairRecord?: string;
   repairHours?: number;
+  /** 试车验收结构化热工参数 */
+  trialMetrics?: TrialThermalMetrics;
+  /** 轮机长 / 主管电子验收签字 */
+  acceptedBySignature?: string;
   satisfactionScore?: number;
   acceptanceComment?: string;
   reviewed?: boolean;

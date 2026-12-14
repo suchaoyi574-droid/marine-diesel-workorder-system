@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="seaGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0c1b33" />
+      <stop offset="55%" stop-color="#173866" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#seaGrad)" />
+  <circle cx="32" cy="18" r="5" stroke="#e0f2fe" stroke-width="3.2" />
+  <path d="M32 23V48" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M22 29H42" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" />
+  <path d="M16 37C16 45.8 23.2 51 32 51C40.8 51 48 45.8 48 37" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+  <path d="M13 39L16.5 35.5L20 39" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M44 39L47.5 35.5L51 39" stroke="#38bdf8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

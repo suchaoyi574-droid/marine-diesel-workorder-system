@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Anchor,
   ArrowUpRight,
   BellRing,
@@ -9,6 +10,7 @@ import {
   Clock,
   ClipboardCheck,
   ClipboardList,
+  Gauge,
   GitBranch,
   GraduationCap,
   Hourglass,
@@ -231,7 +233,7 @@ export const DashboardPage: React.FC = () => {
               船用柴油机智能运维数据看板
             </h2>
             <p className="text-xs text-sky-100/80 max-w-2xl">
-              所有 KPI 指标与可视化图表均由底层业务台账同源实时计算 · 三型在管主机{' '}
+              所有 KPI 指标与可视化图表均由底层业务台账同源实时计算 · 在管主机{' '}
               <strong className="text-white">{state.engines.length}</strong> 台 · 二级部件{' '}
               <strong className="text-white">{state.components.length}</strong> 个 · 标准故障库{' '}
               <strong className="text-white">{state.faults.length}</strong> 条
@@ -675,6 +677,80 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {/* PMS 运转小时 (RH) 预防性维保预警条 */}
+      {state.engines.some(
+        (e) =>
+          (e.nextOverhaulHours ?? e.runningHours + 1000) - e.runningHours <= 300
+      ) && (
+        <div
+          data-testid="pms-overhaul-alerts"
+          className="rounded-2xl border border-amber-300/90 bg-gradient-to-r from-amber-50/90 via-white to-orange-50/50 p-4 shadow-sm space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-amber-950 flex items-center gap-1.5">
+              <Gauge className="w-4 h-4 text-amber-600" />
+              PMS 运转小时数 (RH) 预防性保养预警（距下次大修 &lt; 200h 自动高亮）
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveMenu('equipment')}
+              className="text-amber-800 hover:underline font-semibold"
+            >
+              进入设备台账查看全部 RH →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {state.engines.map((eng) => {
+              const target = eng.nextOverhaulHours ?? eng.runningHours + 1000;
+              const remaining = Math.round(target - eng.runningHours);
+              const isUrgent = remaining <= 200;
+              return (
+                <div
+                  key={eng.id}
+                  className={`rounded-xl border p-3 bg-white flex items-center justify-between gap-2.5 text-xs ${
+                    isUrgent
+                      ? 'border-amber-400 ring-1 ring-amber-400/30'
+                      : 'border-slate-200'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-800 truncate flex items-center gap-1">
+                      {isUrgent && (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      )}
+                      <span className="truncate">{eng.name}</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                      当前 RH {eng.runningHours}h / 计划 {target}h ·{' '}
+                      <strong
+                        className={
+                          isUrgent ? 'text-rose-600' : 'text-emerald-700'
+                        }
+                      >
+                        {remaining <= 0
+                          ? `已超期 ${Math.abs(remaining)}h`
+                          : `余 ${remaining}h`}
+                      </strong>
+                    </div>
+                  </div>
+                  {isUrgent && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openQuickCreateWorkOrder({ engineId: eng.id })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0"
+                    >
+                      转保养工单
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 图表第一行：工单状态流转分布 + 故障等级占比 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 rounded-2xl surface-card p-5">
@@ -736,53 +812,82 @@ export const DashboardPage: React.FC = () => {
               暂无工单统计数据
             </div>
           ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={levelPieData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="48%"
-                    innerRadius={52}
-                    outerRadius={82}
-                    paddingAngle={4}
-                    label={({ name, value }) =>
-                      value > 0 ? `${name} ${value}` : ''
-                    }
-                  >
-                    {levelPieData.map((entry, idx) => (
-                      <Cell key={entry.name} fill={LEVEL_COLORS[idx]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value: number) => [`${value} 单`, '数量']}
-                    contentStyle={{
-                      fontSize: '12px',
-                      borderRadius: '8px',
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="space-y-3">
+              <div className="h-52 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={levelPieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={48}
+                      outerRadius={76}
+                      paddingAngle={4}
+                    >
+                      {levelPieData.map((entry, idx) => (
+                        <Cell key={entry.name} fill={LEVEL_COLORS[idx]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value: number) => [
+                        `${value} 单 (${Math.round((value / kpis.totalOrders) * 100)}%)`,
+                        '数量',
+                      ]}
+                      contentStyle={{
+                        fontSize: '12px',
+                        borderRadius: '8px',
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                {levelPieData.map((entry, idx) => {
+                  const pct =
+                    kpis.totalOrders > 0
+                      ? Math.round((entry.value / kpis.totalOrders) * 100)
+                      : 0;
+                  return (
+                    <div
+                      key={entry.name}
+                      className="rounded-lg bg-slate-50 border border-slate-100 px-2.5 py-1.5 text-center"
+                    >
+                      <div className="flex items-center justify-center gap-1 text-[11px] text-slate-600">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: LEVEL_COLORS[idx] }}
+                        />
+                        {entry.name}
+                      </div>
+                      <div className="font-mono font-bold text-slate-900 mt-0.5">
+                        {entry.value} 单{' '}
+                        <span className="text-[10px] font-normal text-slate-400">
+                          ({pct}%)
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
       </div>
 
-      {/* 第二行：三型机故障对比 + 维修人员负荷绩效 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-6 rounded-2xl surface-card p-5">
+      {/* 第二行：在管船用柴油机维修工单对比 + 维修人员负荷绩效（双栏严格等高，杜绝大块空白） */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-6 rounded-2xl surface-card p-5 flex flex-col">
           <div className="mb-4">
             <h3 className="text-sm font-bold text-slate-800">
-              三型船用柴油机维修工单对比
+              在管船用柴油机维修工单对比（{state.engines.length} 台主机）
             </h3>
             <p className="text-[11px] text-slate-400">
               按整机型号对比待处理工单与已验收闭环工单数量
             </p>
           </div>
-          <div className="h-60 w-full">
+          <div className="h-64 w-full flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={engineData}
@@ -814,16 +919,16 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-6 rounded-2xl surface-card p-5">
+        <div className="lg:col-span-6 rounded-2xl surface-card p-5 flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
               <Users className="w-4 h-4 text-navy-700" />
-              维修团队资质负荷与完工绩效
+              维修团队资质负荷与完工绩效（{techWorkload.length} 人）
             </h3>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[268px] border border-slate-100 rounded-xl">
             <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0 z-10">
                 <tr>
                   <th className="py-2 px-3">维修人员</th>
                   <th className="py-2 px-2">派工资质</th>

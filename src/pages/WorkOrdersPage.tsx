@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Eye,
   Filter,
@@ -62,13 +64,17 @@ export const WorkOrdersPage: React.FC = () => {
     clearQuickCreateDraft,
   } = useApp();
 
-  const [statusFilter, setStatusFilter] = useState<'ALL' | WorkOrderStatus>(
-    workOrderStatusPreset
-  );
-  const [scopeFilter, setScopeFilter] = useState(workOrderScopePreset);
+  // 直接以 Context 中的筛选状态作为单一数据源，彻底杜绝双状态不同步问题
+  const statusFilter = workOrderStatusPreset;
+  const setStatusFilter = setWorkOrderStatusPreset;
+  const scopeFilter = workOrderScopePreset;
+  const setScopeFilter = setWorkOrderScopePreset;
+
   const [engineFilter, setEngineFilter] = useState<string>('ALL');
   const [levelFilter, setLevelFilter] = useState<'ALL' | FaultLevel>('ALL');
   const [keyword, setKeyword] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
@@ -82,15 +88,6 @@ export const WorkOrdersPage: React.FC = () => {
     );
   };
 
-  // 同步来自数据看板或顶栏点击跳转的状态与归属视角预设
-  useEffect(() => {
-    setStatusFilter(workOrderStatusPreset);
-  }, [workOrderStatusPreset]);
-
-  useEffect(() => {
-    setScopeFilter(workOrderScopePreset);
-  }, [workOrderScopePreset]);
-
   // 切换到「指派给我的」或收到新指派时，自动展开首条待办工单的完整流程图，进入页面即可看见
   useEffect(() => {
     if (scopeFilter === 'MINE_ASSIGNED' && myPendingAssignedOrders.length > 0) {
@@ -103,6 +100,11 @@ export const WorkOrdersPage: React.FC = () => {
       );
     }
   }, [scopeFilter, myPendingAssignedOrders, newlyAssignedOrderIds]);
+
+  // 筛选条件变化时回到第 1 页
+  useEffect(() => {
+    setPage(1);
+  }, [scopeFilter, statusFilter, engineFilter, levelFilter, keyword, pageSize]);
 
   useEffect(() => {
     if (focusedWorkOrderId) {
@@ -141,11 +143,14 @@ export const WorkOrdersPage: React.FC = () => {
     [state.faults]
   );
 
+  const isReportedByMe = (wo: (typeof state.workOrders)[number]) =>
+    wo.reportedBy.includes(currentUser.name) ||
+    wo.logs[0]?.operatorId === currentUser.id;
+
   const myReportedCount = useMemo(
-    () =>
-      state.workOrders.filter((w) => w.reportedBy.includes(currentUser.name))
-        .length,
-    [state.workOrders, currentUser.name]
+    () => state.workOrders.filter((w) => isReportedByMe(w)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.workOrders, currentUser.id, currentUser.name]
   );
 
   const filteredOrders = useMemo(() => {
@@ -153,11 +158,7 @@ export const WorkOrdersPage: React.FC = () => {
     const list = state.workOrders.filter((wo) => {
       if (scopeFilter === 'MINE_ASSIGNED' && wo.assigneeId !== currentUser.id)
         return false;
-      if (
-        scopeFilter === 'MINE_REPORTED' &&
-        !wo.reportedBy.includes(currentUser.name)
-      )
-        return false;
+      if (scopeFilter === 'MINE_REPORTED' && !isReportedByMe(wo)) return false;
       if (statusFilter !== 'ALL' && wo.status !== statusFilter) return false;
       if (engineFilter !== 'ALL' && wo.engineId !== engineFilter) return false;
       if (levelFilter !== 'ALL' && wo.faultLevel !== levelFilter) return false;
@@ -168,6 +169,7 @@ export const WorkOrdersPage: React.FC = () => {
       const fltName = faultMap.get(wo.faultId)?.faultName || '';
       return (
         wo.orderNo.toLowerCase().includes(kw) ||
+        (wo.cylinderUnit || '').toLowerCase().includes(kw) ||
         engName.toLowerCase().includes(kw) ||
         sysName.toLowerCase().includes(kw) ||
         cmpName.toLowerCase().includes(kw) ||
@@ -180,10 +182,19 @@ export const WorkOrdersPage: React.FC = () => {
 
     // 把刚刚新指派给本人的工单自动置顶，确保第一时间映入眼帘
     return [...list].sort((a, b) => {
-      const aNew = newlyAssignedOrderIds.includes(a.id) ? 2 : a.assigneeId === currentUser.id && a.status !== '已验收' ? 1 : 0;
-      const bNew = newlyAssignedOrderIds.includes(b.id) ? 2 : b.assigneeId === currentUser.id && b.status !== '已验收' ? 1 : 0;
+      const aNew = newlyAssignedOrderIds.includes(a.id)
+        ? 2
+        : a.assigneeId === currentUser.id && a.status !== '已验收'
+          ? 1
+          : 0;
+      const bNew = newlyAssignedOrderIds.includes(b.id)
+        ? 2
+        : b.assigneeId === currentUser.id && b.status !== '已验收'
+          ? 1
+          : 0;
       return bNew - aNew;
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     state.workOrders,
     scopeFilter,
@@ -199,6 +210,14 @@ export const WorkOrdersPage: React.FC = () => {
     componentMap,
     faultMap,
   ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedOrders = useMemo(
+    () =>
+      filteredOrders.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredOrders, safePage, pageSize]
+  );
 
   const canDispatch = hasPermission(currentUser, 'dispatch_workorder');
   const canStart = hasPermission(currentUser, 'start_repair');
@@ -250,10 +269,7 @@ export const WorkOrdersPage: React.FC = () => {
         <button
           type="button"
           data-testid="scope-all"
-          onClick={() => {
-            setScopeFilter('ALL');
-            setWorkOrderScopePreset('ALL');
-          }}
+          onClick={() => setScopeFilter('ALL')}
           className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
             scopeFilter === 'ALL'
               ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
@@ -265,10 +281,7 @@ export const WorkOrdersPage: React.FC = () => {
         <button
           type="button"
           data-testid="scope-mine-assigned"
-          onClick={() => {
-            setScopeFilter('MINE_ASSIGNED');
-            setWorkOrderScopePreset('MINE_ASSIGNED');
-          }}
+          onClick={() => setScopeFilter('MINE_ASSIGNED')}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border transition ${
             scopeFilter === 'MINE_ASSIGNED'
               ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
@@ -301,10 +314,7 @@ export const WorkOrdersPage: React.FC = () => {
         <button
           type="button"
           data-testid="scope-mine-reported"
-          onClick={() => {
-            setScopeFilter('MINE_REPORTED');
-            setWorkOrderScopePreset('MINE_REPORTED');
-          }}
+          onClick={() => setScopeFilter('MINE_REPORTED')}
           className={`px-3.5 py-2 rounded-lg font-semibold border transition ${
             scopeFilter === 'MINE_REPORTED'
               ? 'bg-navy-800 text-white border-navy-800 shadow-sm'
@@ -458,23 +468,25 @@ export const WorkOrdersPage: React.FC = () => {
         </span>
       </div>
 
-      {/* 工单主列表 */}
+      {/* 工单主列表（最右侧操作列 sticky right-0 固定，1280px 常规屏无需横向拖拉即可一键操作） */}
       <div className="rounded-2xl surface-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
+          <table className="w-full text-xs text-left border-collapse">
             <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="py-3 px-4">工单编号 / 优先级</th>
-                <th className="py-3 px-3">整机与三级设备定位</th>
-                <th className="py-3 px-3">故障现象与等级</th>
-                <th className="py-3 px-3">报修人 / 要求时限</th>
-                <th className="py-3 px-3">承修人员</th>
-                <th className="py-3 px-3">当前状态</th>
-                <th className="py-3 px-4 text-right">流转与详情操作</th>
+                <th className="py-3 px-3">工单编号 / 优先级</th>
+                <th className="py-3 px-2.5">整机与部件 / 缸号</th>
+                <th className="py-3 px-2.5">故障现象与等级</th>
+                <th className="py-3 px-2.5">报修人 / 时限</th>
+                <th className="py-3 px-2.5">承修人员</th>
+                <th className="py-3 px-2.5">当前状态</th>
+                <th className="py-3 px-3 text-right sticky right-0 z-10 bg-slate-50 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] whitespace-nowrap">
+                  流转与详情操作
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredOrders.length === 0 ? (
+              {paginatedOrders.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}
@@ -484,7 +496,7 @@ export const WorkOrdersPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredOrders.map((wo) => {
+                paginatedOrders.map((wo) => {
                   const eng = engineMap.get(wo.engineId);
                   const sys = systemMap.get(wo.systemId);
                   const cmp = componentMap.get(wo.componentId);
@@ -492,6 +504,11 @@ export const WorkOrdersPage: React.FC = () => {
                   const isMine = wo.assigneeId === currentUser.id;
                   const isNewlyAssigned = newlyAssignedOrderIds.includes(wo.id);
                   const isFlowExpanded = expandedFlowIds.includes(wo.id);
+                  const stickyBg = isNewlyAssigned
+                    ? 'bg-amber-50'
+                    : isMine
+                      ? 'bg-sky-50'
+                      : 'bg-white';
 
                   return (
                     <React.Fragment key={wo.id}>
@@ -505,109 +522,120 @@ export const WorkOrdersPage: React.FC = () => {
                               : 'hover:bg-sky-50/35'
                         }`}
                       >
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => openDetail(wo.id)}
-                            className="font-mono font-bold text-navy-800 hover:text-sky-700 hover:underline"
-                          >
-                            {wo.orderNo}
-                          </button>
-                          {isMine && (
-                            <span
-                              data-testid={`badge-belongs-to-me-${wo.orderNo}`}
-                              className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold whitespace-nowrap"
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => openDetail(wo.id)}
+                              className="font-mono font-bold text-navy-800 hover:text-sky-700 hover:underline"
                             >
-                              属于我
-                            </span>
-                          )}
-                          {isNewlyAssigned && (
-                            <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap animate-pulse">
-                              刚刚派给您
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-1">
-                          <PriorityBadge priority={wo.priority} />
-                          {wo.rollbackCount > 0 && (
-                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-medium">
-                              <RotateCcw className="w-2.5 h-2.5" />
-                              回退{wo.rollbackCount}次
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3 min-w-[180px]">
-                        <div className="font-semibold text-slate-800">
-                          {eng?.name.split(' ')[0] || wo.engineId}
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          {sys?.name || wo.systemId} → {cmp?.name || wo.componentId}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3 max-w-xs">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <FaultLevelBadge level={wo.faultLevel} />
-                          <span className="font-semibold text-slate-800 line-clamp-1">
-                            {flt?.faultName || wo.faultId}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 line-clamp-2">
-                          {wo.faultDescription}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="text-slate-700">{wo.reportedBy}</div>
-                        <div className="text-[11px] font-mono text-slate-400 mt-0.5">
-                          限：{wo.planCompleteTime}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        {wo.assigneeName ? (
-                          <div className="space-y-1">
-                            <div className="font-medium text-slate-800 flex items-center gap-1">
-                              <span>{wo.assigneeName}</span>
-                              {isMine && (
-                                <span className="text-[10px] text-sky-700 font-bold">
-                                  (本人)
-                                </span>
-                              )}
-                            </div>
-                            {wo.assigneeSkillLevel && (
-                              <SkillLevelBadge level={wo.assigneeSkillLevel} />
+                              {wo.orderNo}
+                            </button>
+                            {isMine && (
+                              <span
+                                data-testid={`badge-belongs-to-me-${wo.orderNo}`}
+                                className="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold whitespace-nowrap"
+                              >
+                                属于我
+                              </span>
+                            )}
+                            {isNewlyAssigned && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold whitespace-nowrap animate-pulse">
+                                刚刚派给您
+                              </span>
                             )}
                           </div>
-                        ) : (
-                          <span className="text-amber-600 font-medium">
-                            未派工
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <StatusBadge status={wo.status} />
-                        <WorkOrderFlowchart
-                          order={wo}
-                          currentUser={currentUser}
-                          engines={state.engines}
-                          systems={state.systems}
-                          components={state.components}
-                          faults={state.faults}
-                          variant="mini"
-                        />
-                        {wo.status === '已验收' && (
-                          <div className="text-[11px] text-emerald-700 mt-1 font-mono">
-                            {wo.repairHours}h · ★{wo.satisfactionScore}
+                          <div className="flex items-center gap-1.5 mt-1">
+                            <PriorityBadge priority={wo.priority} />
+                            {wo.rollbackCount > 0 && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-medium">
+                                <RotateCcw className="w-2.5 h-2.5" />
+                                回退{wo.rollbackCount}次
+                              </span>
+                            )}
                           </div>
-                        )}
-                      </td>
+                        </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap text-right">
+                        <td className="py-3 px-2.5 min-w-[140px] max-w-[190px]">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-slate-800">
+                              {eng?.name.split(' ')[0] || wo.engineId}
+                            </span>
+                            {wo.cylinderUnit && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-100/90 text-sky-900 font-mono text-[10px] font-semibold">
+                                {wo.cylinderUnit}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 truncate">
+                            {sys?.name || wo.systemId} → {cmp?.name || wo.componentId}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2.5 max-w-[220px]">
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <FaultLevelBadge level={wo.faultLevel} />
+                            <span className="font-semibold text-slate-800 line-clamp-1">
+                              {flt?.faultName || wo.faultId}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 line-clamp-2 break-words [overflow-wrap:anywhere]">
+                            {wo.faultDescription}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2.5 whitespace-nowrap">
+                          <div className="text-slate-700 truncate max-w-[130px]">
+                            {wo.reportedBy}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                            限：{wo.planCompleteTime}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-2.5 whitespace-nowrap">
+                          {wo.assigneeName ? (
+                            <div className="space-y-1">
+                              <div className="font-medium text-slate-800 flex items-center gap-1">
+                                <span>{wo.assigneeName}</span>
+                                {isMine && (
+                                  <span className="text-[10px] text-sky-700 font-bold">
+                                    (本人)
+                                  </span>
+                                )}
+                              </div>
+                              {wo.assigneeSkillLevel && (
+                                <SkillLevelBadge level={wo.assigneeSkillLevel} />
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-amber-600 font-medium">
+                              未派工
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-2.5 whitespace-nowrap">
+                          <StatusBadge status={wo.status} />
+                          <WorkOrderFlowchart
+                            order={wo}
+                            currentUser={currentUser}
+                            engines={state.engines}
+                            systems={state.systems}
+                            components={state.components}
+                            faults={state.faults}
+                            variant="mini"
+                          />
+                          {wo.status === '已验收' && (
+                            <div className="text-[11px] text-emerald-700 mt-1 font-mono">
+                              {wo.repairHours}h · ★{wo.satisfactionScore}
+                            </div>
+                          )}
+                        </td>
+
+                        <td
+                          className={`py-3 px-3 whitespace-nowrap text-right sticky right-0 z-10 ${stickyBg} shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]`}
+                        >
                         <div className="inline-flex items-center gap-1.5">
                           {/* 状态敏感动作按钮（带角色权限禁用态） */}
                           {wo.status === '待派单' && (
@@ -754,6 +782,49 @@ export const WorkOrdersPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {/* 工单列表分页栏 */}
+        {filteredOrders.length > 0 && (
+          <div className="px-4 py-3 bg-slate-50/70 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <div className="flex items-center gap-2">
+              <span>
+                第 <strong className="font-mono">{safePage}</strong> /{' '}
+                <strong className="font-mono">{totalPages}</strong> 页（共{' '}
+                <strong className="font-mono">{filteredOrders.length}</strong> 条）
+              </span>
+              <select
+                aria-label="每页显示条数"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="px-2 py-1 border border-slate-200 rounded bg-white text-[11px]"
+              >
+                <option value={10}>10 条/页</option>
+                <option value={20}>20 条/页</option>
+                <option value={50}>50 条/页</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                上一页
+              </button>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40"
+              >
+                下一页
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 新增工单 10 字段弹窗 */}

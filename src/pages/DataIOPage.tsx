@@ -15,6 +15,7 @@ import {
   exportEquipmentTreeToCsv,
   exportFaultsToCsv,
   exportPersonnelToCsv,
+  exportSpareCatalogToCsv,
   exportWorkOrdersToCsv,
   importFaultsFromCsv,
   importPersonnelFromCsv,
@@ -103,7 +104,7 @@ export const DataIOPage: React.FC = () => {
   };
 
   const handleExportCsv = (
-    type: 'workOrders' | 'equipment' | 'faults' | 'personnel'
+    type: 'workOrders' | 'equipment' | 'faults' | 'personnel' | 'spares'
   ) => {
     if (type === 'workOrders') {
       const csv = exportWorkOrdersToCsv(
@@ -144,6 +145,14 @@ export const DataIOPage: React.FC = () => {
         'text/csv;charset=utf-8'
       );
       pushToast('success', '标准故障库 CSV 导出成功（UTF-8 BOM）');
+    } else if (type === 'spares') {
+      const csv = exportSpareCatalogToCsv(state.spareCatalog);
+      triggerBrowserDownload(
+        csv,
+        `船用柴油机备件库存台账_${stamp()}.csv`,
+        'text/csv;charset=utf-8'
+      );
+      pushToast('success', '备件库存台账 CSV 导出成功（UTF-8 BOM）');
     } else {
       const csv = exportPersonnelToCsv(state.personnel);
       triggerBrowserDownload(
@@ -359,14 +368,14 @@ export const DataIOPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3.5 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 text-xs">
           {/* JSON 全量 */}
           <div className="rounded-xl border border-navy-200 bg-navy-900 text-white p-4 flex flex-col justify-between space-y-3">
             <div>
               <FileJson className="w-6 h-6 text-sky-300" />
               <div className="font-bold text-sm mt-2">全量业务快照 (JSON)</div>
               <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
-                完整打包整机、三级树、故障库、人员与含审计日志的全部工单
+                完整打包整机、三级树、备件库、故障库、人员与含审计日志的全部工单
               </p>
             </div>
             <button
@@ -378,31 +387,42 @@ export const DataIOPage: React.FC = () => {
             </button>
           </div>
 
-          {/* 4个 CSV 导出 */}
+          {/* 5个核心业务表 CSV 导出 */}
           {[
             {
               key: 'workOrders' as const,
               title: '维修工单台账 (CSV)',
               count: `${state.workOrders.length} 条工单`,
-              desc: '含10字段、承修人、修复时长、客户满意度与验收意见',
+              desc: '含缸号/单元号、运转小时、承修人、修复时长、满意度与验收意见',
+              testId: 'btn-export-workorders-csv',
             },
             {
               key: 'equipment' as const,
               title: '三级设备清单 (CSV)',
               count: `${state.engines.length} 机 / ${state.components.length} 部件`,
               desc: '整机 → 一级系统 → 二级部件完整层级与寿命参数表',
+              testId: 'btn-export-equipment-csv',
             },
             {
               key: 'faults' as const,
               title: '标准故障知识库 (CSV)',
               count: `${state.faults.length} 条故障`,
               desc: '含故障等级、备件提示、典型现象与标准排查步骤',
+              testId: 'btn-export-faults-csv',
+            },
+            {
+              key: 'spares' as const,
+              title: '备件库存台账 (CSV)',
+              count: `${state.spareCatalog.length} 项备件`,
+              desc: '含备件编码、规格型号、适用机型、实时库存余量与低库存预警状态',
+              testId: 'btn-export-spares-csv',
             },
             {
               key: 'personnel' as const,
               title: '人员与资质名单 (CSV)',
               count: `${state.personnel.length} 名人员`,
               desc: '含角色权限分类、派工资质等级与班组专业特长',
+              testId: 'btn-export-personnel-csv',
             },
           ].map((item) => (
             <div
@@ -425,6 +445,7 @@ export const DataIOPage: React.FC = () => {
               </div>
               <button
                 type="button"
+                data-testid={item.testId}
                 onClick={() => handleExportCsv(item.key)}
                 className="w-full py-2 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 font-semibold transition"
               >

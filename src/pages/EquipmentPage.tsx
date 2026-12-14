@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Anchor,
   ChevronDown,
   ChevronRight,
@@ -7,9 +8,11 @@ import {
   Cpu,
   Edit3,
   FolderTree,
+  Gauge,
   Layers,
   Plus,
   Search,
+  Trash2,
   Wrench,
   X,
 } from 'lucide-react';
@@ -18,6 +21,7 @@ import type {
   EngineModel,
   EquipmentComponent,
   EquipmentStatus,
+  EquipmentSystem,
 } from '../types';
 import {
   EquipmentStatusBadge,
@@ -38,7 +42,11 @@ export const EquipmentPage: React.FC = () => {
     openQuickCreateWorkOrder,
     addEngine,
     updateEngine,
+    deleteEngine,
+    addSystem,
+    deleteSystem,
     addComponent,
+    deleteComponent,
   } = useApp();
 
   const canManage = hasPermission(currentUser, 'manage_equipment');
@@ -61,6 +69,21 @@ export const EquipmentPage: React.FC = () => {
     null | 'create' | 'edit'
   >(null);
   const [engineForm, setEngineForm] = useState<Partial<EngineModel>>({});
+  const [engineError, setEngineError] = useState('');
+
+  // 新增一级系统弹窗状态
+  const [sysModalEngineId, setSysModalEngineId] = useState<string | null>(null);
+  const [sysForm, setSysForm] = useState<Omit<EquipmentSystem, 'id' | 'engineId'>>({
+    code: '',
+    name: '',
+    category: '燃油与喷射',
+    maintainerTeam: '主机机械组',
+    inspectionCycleDays: 15,
+    status: '运行中',
+    specs: '',
+    description: '',
+  });
+  const [sysError, setSysError] = useState('');
 
   // 新增二级部件弹窗状态
   const [compModalSystemId, setCompModalSystemId] = useState<string | null>(
@@ -79,6 +102,31 @@ export const EquipmentPage: React.FC = () => {
     recommendedSpareCode: '',
     description: '',
   });
+  const [compError, setCompError] = useState('');
+
+  // 删除确认弹窗
+  const [deleteConfirm, setDeleteConfirm] = useState<null | {
+    type: 'engine' | 'system' | 'component';
+    id: string;
+    name: string;
+  }>(null);
+
+  // Esc 快捷关闭弹窗
+  useEffect(() => {
+    const hasOpenModal = Boolean(
+      deleteConfirm || compModalSystemId || sysModalEngineId || engineModalMode
+    );
+    if (!hasOpenModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (deleteConfirm) setDeleteConfirm(null);
+      else if (compModalSystemId) setCompModalSystemId(null);
+      else if (sysModalEngineId) setSysModalEngineId(null);
+      else if (engineModalMode) setEngineModalMode(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [deleteConfirm, compModalSystemId, sysModalEngineId, engineModalMode]);
 
   const kw = treeSearch.trim().toLowerCase();
 
@@ -215,6 +263,7 @@ export const EquipmentPage: React.FC = () => {
   }, [selected, state.workOrders]);
 
   const openCreateEngineModal = () => {
+    setEngineError('');
     setEngineForm({
       code: `MD-NEW-${String(state.engines.length + 1).padStart(2, '0')}`,
       name: '',
@@ -229,6 +278,7 @@ export const EquipmentPage: React.FC = () => {
       manufacturer: '中船动力集团',
       commissionDate: '2026-12-01',
       runningHours: 0,
+      nextOverhaulHours: 8000,
       lastOverhaulDate: '2026-12-01',
       nextMaintenanceDate: '2027-06-01',
       status: '运行中',
@@ -238,42 +288,217 @@ export const EquipmentPage: React.FC = () => {
   };
 
   const openEditEngineModal = (eng: EngineModel) => {
+    setEngineError('');
     setEngineForm({ ...eng });
     setEngineModalMode('edit');
   };
 
   const handleSaveEngine = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!engineForm.name?.trim() || !engineForm.code?.trim()) return;
+    setEngineError('');
+    if (!engineForm.code?.trim()) {
+      setEngineError('请填写整机编码。');
+      return;
+    }
+    if (!engineForm.name?.trim()) {
+      setEngineError('请填写整机名称。');
+      return;
+    }
+    if (!engineForm.vesselName?.trim()) {
+      setEngineError('请填写配装船舶名称。');
+      return;
+    }
+    const powerKw = Number(engineForm.powerKw);
+    const ratedRpm = Number(engineForm.ratedRpm ?? 1000);
+    const runningHours = Number(engineForm.runningHours ?? 0);
+    const nextOverhaulHours =
+      engineForm.nextOverhaulHours !== undefined &&
+      String(engineForm.nextOverhaulHours) !== ''
+        ? Number(engineForm.nextOverhaulHours)
+        : undefined;
+
+    if (!Number.isFinite(powerKw) || powerKw <= 0) {
+      setEngineError('额定功率必须为大于 0 的正数（不可为负数或 0）。');
+      return;
+    }
+    if (!Number.isFinite(ratedRpm) || ratedRpm <= 0) {
+      setEngineError('额定转速必须为大于 0 的正数。');
+      return;
+    }
+    if (!Number.isFinite(runningHours) || runningHours < 0) {
+      setEngineError('累计运行小时不能为负数。');
+      return;
+    }
+    if (
+      nextOverhaulHours !== undefined &&
+      (!Number.isFinite(nextOverhaulHours) || nextOverhaulHours <= 0)
+    ) {
+      setEngineError('下次计划大修小时数必须为正数。');
+      return;
+    }
+
+    const payload = {
+      ...engineForm,
+      code: engineForm.code.trim(),
+      name: engineForm.name.trim(),
+      vesselName: engineForm.vesselName.trim(),
+      powerKw,
+      ratedRpm,
+      runningHours,
+      nextOverhaulHours,
+    };
+
     if (engineModalMode === 'create') {
-      const res = addEngine(engineForm as Omit<EngineModel, 'id'>);
+      const res = addEngine(payload as Omit<EngineModel, 'id'>);
       if (res.ok && res.data) {
         setSelected({ type: 'engine', id: res.data.id });
         setExpandedEngines((prev) => new Set(prev).add(res.data!.id));
         setEngineModalMode(null);
+      } else {
+        setEngineError(res.message);
       }
     } else if (engineModalMode === 'edit' && engineForm.id) {
-      const res = updateEngine(engineForm as EngineModel);
+      const res = updateEngine(payload as EngineModel);
       if (res.ok) setEngineModalMode(null);
+      else setEngineError(res.message);
     }
+  };
+
+  const openCreateSystemModal = (engine: EngineModel) => {
+    setSysError('');
+    const existingCount = state.systems.filter(
+      (s) => s.engineId === engine.id
+    ).length;
+    setSysForm({
+      code: `${engine.code}-SYS-${String(existingCount + 1).padStart(2, '0')}`,
+      name: '',
+      category: '燃油与喷射',
+      maintainerTeam: '主机机械组',
+      inspectionCycleDays: 15,
+      status: '运行中',
+      specs: '按船级社 PMS 周期执行点检与工况监测',
+      description: '',
+    });
+    setSysModalEngineId(engine.id);
+  };
+
+  const handleCreateSystem = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSysError('');
+    if (!sysModalEngineId) return;
+    if (!sysForm.code.trim() || !sysForm.name.trim()) {
+      setSysError('请填写一级系统编码与系统名称。');
+      return;
+    }
+    if (
+      !Number.isFinite(Number(sysForm.inspectionCycleDays)) ||
+      Number(sysForm.inspectionCycleDays) <= 0
+    ) {
+      setSysError('点检周期天数必须为大于 0 的正数。');
+      return;
+    }
+    const res = addSystem({
+      engineId: sysModalEngineId,
+      ...sysForm,
+      code: sysForm.code.trim(),
+      name: sysForm.name.trim(),
+      inspectionCycleDays: Number(sysForm.inspectionCycleDays),
+    });
+    if (res.ok && res.data) {
+      setExpandedEngines((prev) => new Set(prev).add(sysModalEngineId));
+      setExpandedSystems((prev) => new Set(prev).add(res.data!.id));
+      setSelected({ type: 'system', id: res.data.id });
+      setSysModalEngineId(null);
+    } else {
+      setSysError(res.message);
+    }
+  };
+
+  const openCreateComponentModal = (sysId: string) => {
+    setCompError('');
+    const sys = state.systems.find((s) => s.id === sysId);
+    const existingCount = state.components.filter(
+      (c) => c.systemId === sysId
+    ).length;
+    setCompForm({
+      code: `${sys?.code || 'CMP'}-${String(existingCount + 1).padStart(2, '0')}`,
+      name: '',
+      partNumber: '',
+      materialOrSpec: '',
+      unitQuantity: 1,
+      serviceLifeHours: 10000,
+      currentHours: 0,
+      criticality: '重要',
+      status: '运行中',
+      recommendedSpareCode: '',
+      description: '',
+    });
+    setCompModalSystemId(sysId);
   };
 
   const handleCreateComponent = (e: React.FormEvent) => {
     e.preventDefault();
+    setCompError('');
     if (!compModalSystemId) return;
     const sys = state.systems.find((s) => s.id === compModalSystemId);
-    if (!sys || !compForm.name.trim()) return;
+    if (!sys) return;
+    if (!compForm.name.trim() || !compForm.code.trim()) {
+      setCompError('请填写部件名称与部件编码。');
+      return;
+    }
+    if (Number(compForm.unitQuantity) <= 0 || Number(compForm.serviceLifeHours) <= 0) {
+      setCompError('装机数量与额定寿命小时必须为大于 0 的正数。');
+      return;
+    }
+    if (Number(compForm.currentHours) < 0) {
+      setCompError('当前服役小时不能为负数。');
+      return;
+    }
     const res = addComponent({
       ...compForm,
       engineId: sys.engineId,
       systemId: sys.id,
-      code: compForm.code.trim() || `${sys.code}-NEW`,
+      code: compForm.code.trim(),
+      name: compForm.name.trim(),
+      unitQuantity: Number(compForm.unitQuantity),
+      serviceLifeHours: Number(compForm.serviceLifeHours),
+      currentHours: Number(compForm.currentHours),
     });
     if (res.ok && res.data) {
       setExpandedSystems((prev) => new Set(prev).add(sys.id));
       setSelected({ type: 'component', id: res.data.id });
       setCompModalSystemId(null);
+    } else {
+      setCompError(res.message);
     }
+  };
+
+  const handleConfirmDeleteNode = () => {
+    if (!deleteConfirm) return;
+    if (deleteConfirm.type === 'engine') {
+      const fallback = state.engines.find((e) => e.id !== deleteConfirm.id);
+      const res = deleteEngine(deleteConfirm.id);
+      if (res.ok && fallback) {
+        setSelected({ type: 'engine', id: fallback.id });
+      }
+    } else if (deleteConfirm.type === 'system') {
+      const parentEngineId =
+        state.systems.find((s) => s.id === deleteConfirm.id)?.engineId ||
+        state.engines[0]?.id ||
+        '';
+      const res = deleteSystem(deleteConfirm.id);
+      if (res.ok && parentEngineId) {
+        setSelected({ type: 'engine', id: parentEngineId });
+      }
+    } else if (deleteConfirm.type === 'component') {
+      const parentSystemId =
+        state.components.find((c) => c.id === deleteConfirm.id)?.systemId || '';
+      const res = deleteComponent(deleteConfirm.id);
+      if (res.ok && parentSystemId) {
+        setSelected({ type: 'system', id: parentSystemId });
+      }
+    }
+    setDeleteConfirm(null);
   };
 
   return (
@@ -288,7 +513,7 @@ export const EquipmentPage: React.FC = () => {
             船用柴油机设备管理与三级结构台账
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            三型船用柴油机整机台账管理，支持「整机 → 一级系统 → 二级部件」三级树状浏览、技术参数检视与一键快速报修
+            当前在管 <strong className="text-slate-700">{state.engines.length}</strong> 台船用柴油机整机台账，支持「整机 → 一级系统 → 二级部件」三级树状全生命周期维护、PMS 运转小时大修预警与一键快速报修
           </p>
         </div>
         <button
@@ -307,8 +532,8 @@ export const EquipmentPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 三型机整机台账概览卡片 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* 在管主机整机台账概览卡片 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {state.engines.map((eng) => {
           const sysCount = state.systems.filter(
             (s) => s.engineId === eng.id
@@ -321,6 +546,11 @@ export const EquipmentPage: React.FC = () => {
           ).length;
           const isSelectedEngine =
             selected.type === 'engine' && selected.id === eng.id;
+          const pmsRemaining =
+            eng.nextOverhaulHours !== undefined
+              ? eng.nextOverhaulHours - eng.runningHours
+              : null;
+          const isPmsWarning = pmsRemaining !== null && pmsRemaining <= 200;
           return (
             <div
               key={eng.id}
@@ -337,9 +567,16 @@ export const EquipmentPage: React.FC = () => {
               <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-navy-800 via-sky-500 to-cyan-400" />
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-                    {eng.code}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                      {eng.code}
+                    </span>
+                    {isPmsWarning && pmsRemaining !== null && (
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+                        PMS {pmsRemaining <= 0 ? '已到大修期' : `余 ${pmsRemaining}h`}
+                      </span>
+                    )}
+                  </div>
                   <h3 className="text-sm font-bold text-slate-900 mt-1.5 leading-snug">
                     {eng.name}
                   </h3>
@@ -441,22 +678,19 @@ export const EquipmentPage: React.FC = () => {
 
                 return (
                   <div key={engine.id} className="select-none">
-                    {/* Level 1: 整机 */}
+                    {/* Level 1: 整机（语义化按钮，支持键盘 Tab 聚焦操作） */}
                     <div
-                      className={`flex items-center gap-1.5 px-2 py-2 rounded-lg cursor-pointer text-xs transition ${
+                      className={`flex items-center gap-1 px-1.5 rounded-lg text-xs transition ${
                         engSelected
                           ? 'bg-navy-800 text-white font-semibold shadow-sm'
                           : 'text-slate-800 hover:bg-slate-100 font-medium'
                       }`}
-                      onClick={() => setSelected({ type: 'engine', id: engine.id })}
                     >
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleEngine(engine.id);
-                        }}
-                        className="p-0.5 rounded hover:bg-white/20"
+                        onClick={() => toggleEngine(engine.id)}
+                        className="p-1 rounded hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                        aria-expanded={engExpanded}
                         aria-label={`展开或收起${engine.name}`}
                       >
                         {engExpanded ? (
@@ -465,19 +699,28 @@ export const EquipmentPage: React.FC = () => {
                           <ChevronRight className="w-3.5 h-3.5" />
                         )}
                       </button>
-                      <Cpu
-                        className={`w-4 h-4 shrink-0 ${engSelected ? 'text-sky-300' : 'text-navy-700'}`}
-                      />
-                      <span className="truncate flex-1">{engine.name}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded ${
-                          engSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-slate-100 text-slate-500'
-                        }`}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelected({ type: 'engine', id: engine.id })
+                        }
+                        aria-current={engSelected ? 'true' : undefined}
+                        className="flex-1 min-w-0 flex items-center gap-1.5 py-2 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded"
                       >
-                        {systems.length}系统
-                      </span>
+                        <Cpu
+                          className={`w-4 h-4 shrink-0 ${engSelected ? 'text-sky-300' : 'text-navy-700'}`}
+                        />
+                        <span className="truncate flex-1">{engine.name}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${
+                            engSelected
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {systems.length}系统
+                        </span>
+                      </button>
                     </div>
 
                     {/* Level 2: 一级系统 */}
@@ -492,22 +735,17 @@ export const EquipmentPage: React.FC = () => {
                           return (
                             <div key={sys.id}>
                               <div
-                                className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md cursor-pointer text-xs transition ${
+                                className={`flex items-center gap-1 px-1.5 rounded-md text-xs transition ${
                                   sysSelected
                                     ? 'bg-sky-100 text-navy-900 font-semibold'
                                     : 'text-slate-700 hover:bg-slate-100'
                                 }`}
-                                onClick={() =>
-                                  setSelected({ type: 'system', id: sys.id })
-                                }
                               >
                                 <button
                                   type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleSystem(sys.id);
-                                  }}
-                                  className="p-0.5 rounded hover:bg-slate-200/70"
+                                  onClick={() => toggleSystem(sys.id)}
+                                  className="p-1 rounded hover:bg-slate-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                                  aria-expanded={sysExpanded}
                                   aria-label={`展开或收起${sys.name}`}
                                 >
                                   {sysExpanded ? (
@@ -516,13 +754,22 @@ export const EquipmentPage: React.FC = () => {
                                     <ChevronRight className="w-3.5 h-3.5" />
                                   )}
                                 </button>
-                                <Layers className="w-3.5 h-3.5 shrink-0 text-sky-600" />
-                                <span className="truncate flex-1">
-                                  {sys.name}
-                                </span>
-                                <span className="text-[10px] text-slate-400">
-                                  {comps.length}
-                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelected({ type: 'system', id: sys.id })
+                                  }
+                                  aria-current={sysSelected ? 'true' : undefined}
+                                  className="flex-1 min-w-0 flex items-center gap-1.5 py-1.5 pr-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
+                                >
+                                  <Layers className="w-3.5 h-3.5 shrink-0 text-sky-600" />
+                                  <span className="truncate flex-1">
+                                    {sys.name}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 shrink-0">
+                                    {comps.length}
+                                  </span>
+                                </button>
                               </div>
 
                               {/* Level 3: 二级部件 */}
@@ -539,17 +786,21 @@ export const EquipmentPage: React.FC = () => {
                                           ? 'bg-amber-500'
                                           : 'bg-rose-500';
                                     return (
-                                      <div
+                                      <button
                                         key={comp.id}
+                                        type="button"
                                         onClick={() =>
                                           setSelected({
                                             type: 'component',
                                             id: comp.id,
                                           })
                                         }
-                                        className={`flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer text-xs transition ${
+                                        aria-current={
+                                          cmpSelected ? 'true' : undefined
+                                        }
+                                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
                                           cmpSelected
-                                            ? 'bg-navy-50 text-navy-900 font-semibold border border-navy-200 bg-sky-50'
+                                            ? 'text-navy-900 font-semibold border border-navy-200 bg-sky-50'
                                             : 'text-slate-600 hover:bg-slate-50'
                                         }`}
                                       >
@@ -561,7 +812,7 @@ export const EquipmentPage: React.FC = () => {
                                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`}
                                           title={comp.status}
                                         />
-                                      </div>
+                                      </button>
                                     );
                                   })}
                                 </div>
@@ -601,7 +852,22 @@ export const EquipmentPage: React.FC = () => {
                     {selectedEngine.description}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="btn-add-system"
+                    disabled={!canManage}
+                    title={!canManage ? denyHint : '为此整机新增一级子系统'}
+                    onClick={() => openCreateSystemModal(selectedEngine)}
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                      canManage
+                        ? 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100'
+                        : 'border-slate-100 text-slate-400 bg-slate-50 cursor-not-allowed'
+                    }`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    新增一级系统
+                  </button>
                   <button
                     type="button"
                     disabled={!canManage}
@@ -618,6 +884,27 @@ export const EquipmentPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
+                    data-testid="btn-delete-engine"
+                    disabled={!canManage}
+                    title={!canManage ? denyHint : '删除该整机台账及其下属系统部件'}
+                    onClick={() =>
+                      setDeleteConfirm({
+                        type: 'engine',
+                        id: selectedEngine.id,
+                        name: selectedEngine.name,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border ${
+                      canManage
+                        ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
+                        : 'border-slate-100 text-slate-400 bg-slate-50 cursor-not-allowed'
+                    }`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    删除整机
+                  </button>
+                  <button
+                    type="button"
                     onClick={() =>
                       openQuickCreateWorkOrder({ engineId: selectedEngine.id })
                     }
@@ -628,6 +915,72 @@ export const EquipmentPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* PMS 运转小时预防性维保条 */}
+              {selectedEngine.nextOverhaulHours !== undefined && (() => {
+                const rem =
+                  selectedEngine.nextOverhaulHours - selectedEngine.runningHours;
+                const isWarn = rem <= 200;
+                return (
+                  <div
+                    className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      isWarn
+                        ? 'bg-amber-50/90 border-amber-200 text-amber-900'
+                        : 'bg-slate-50 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Gauge
+                        className={`w-4 h-4 shrink-0 ${
+                          isWarn ? 'text-amber-600' : 'text-sky-600'
+                        }`}
+                      />
+                      <span>
+                        <strong>PMS 计划大修监测：</strong>当前累计{' '}
+                        <span className="font-mono font-bold">
+                          {selectedEngine.runningHours.toLocaleString()} h
+                        </span>{' '}
+                        / 下次计划大修{' '}
+                        <span className="font-mono font-bold">
+                          {selectedEngine.nextOverhaulHours.toLocaleString()} h
+                        </span>
+                        （
+                        {rem <= 0 ? (
+                          <strong className="text-rose-700">
+                            已超期 {Math.abs(rem)} h，请立即安排停机吊缸大修
+                          </strong>
+                        ) : (
+                          <span>
+                            剩余{' '}
+                            <strong
+                              className={
+                                isWarn ? 'text-amber-800' : 'text-emerald-700'
+                              }
+                            >
+                              {rem} h
+                            </strong>
+                            {isWarn ? '（< 200 h 预警）' : ''}
+                          </span>
+                        )}
+                        ）
+                      </span>
+                    </div>
+                    {isWarn && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openQuickCreateWorkOrder({
+                            engineId: selectedEngine.id,
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700"
+                      >
+                        一键转预防性保养工单
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 {[
@@ -679,12 +1032,13 @@ export const EquipmentPage: React.FC = () => {
                     {selectedSystem.description}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    data-testid="btn-add-component"
                     disabled={!canManage}
                     title={!canManage ? denyHint : '向此系统新增二级部件'}
-                    onClick={() => setCompModalSystemId(selectedSystem.id)}
+                    onClick={() => openCreateComponentModal(selectedSystem.id)}
                     className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium border ${
                       canManage
                         ? 'border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -693,6 +1047,27 @@ export const EquipmentPage: React.FC = () => {
                   >
                     <Plus className="w-3.5 h-3.5" />
                     新增二级部件
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="btn-delete-system"
+                    disabled={!canManage}
+                    title={!canManage ? denyHint : '删除该一级系统'}
+                    onClick={() =>
+                      setDeleteConfirm({
+                        type: 'system',
+                        id: selectedSystem.id,
+                        name: selectedSystem.name,
+                      })
+                    }
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border ${
+                      canManage
+                        ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
+                        : 'border-slate-100 text-slate-400 bg-slate-50 cursor-not-allowed'
+                    }`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    删除系统
                   </button>
                   <button
                     type="button"
@@ -841,20 +1216,43 @@ export const EquipmentPage: React.FC = () => {
                       {selectedComponent.description}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openQuickCreateWorkOrder({
-                        engineId: selectedEngine.id,
-                        systemId: selectedSystem.id,
-                        componentId: selectedComponent.id,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700 shadow-sm"
-                  >
-                    <Wrench className="w-3.5 h-3.5" />
-                    以此部件快速报修
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="btn-delete-component"
+                      disabled={!canManage}
+                      title={!canManage ? denyHint : '删除该二级部件'}
+                      onClick={() =>
+                        setDeleteConfirm({
+                          type: 'component',
+                          id: selectedComponent.id,
+                          name: selectedComponent.name,
+                        })
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-medium border ${
+                        canManage
+                          ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
+                          : 'border-slate-100 text-slate-400 bg-slate-50 cursor-not-allowed'
+                      }`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      删除部件
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openQuickCreateWorkOrder({
+                          engineId: selectedEngine.id,
+                          systemId: selectedSystem.id,
+                          componentId: selectedComponent.id,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-sky-600 text-white hover:bg-sky-700 shadow-sm"
+                    >
+                      <Wrench className="w-3.5 h-3.5" />
+                      以此部件快速报修
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -1030,23 +1428,43 @@ export const EquipmentPage: React.FC = () => {
 
       {/* 新增/编辑整机台账弹窗 */}
       {engineModalMode && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-navy-900 text-white">
-              <h3 className="text-sm font-semibold">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="engine-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4"
+        >
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90dvh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-navy-900 text-white shrink-0">
+              <h3 id="engine-modal-title" className="text-sm font-semibold">
                 {engineModalMode === 'create'
                   ? '新增船用柴油机整机台账'
                   : '编辑整机台账信息'}
               </h3>
               <button
                 type="button"
+                aria-label="关闭弹窗"
                 onClick={() => setEngineModalMode(null)}
-                className="text-slate-300 hover:text-white"
+                className="text-slate-300 hover:text-white p-1 rounded"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveEngine} className="p-5 space-y-4 text-xs">
+            <form
+              noValidate
+              onSubmit={handleSaveEngine}
+              className="p-5 space-y-4 text-xs overflow-y-auto"
+            >
+              {engineError && (
+                <div
+                  role="alert"
+                  data-testid="engine-form-error"
+                  className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2 font-medium"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{engineError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
@@ -1112,11 +1530,13 @@ export const EquipmentPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
-                    额定功率 (kW)
+                    额定功率 (kW) *
                   </label>
                   <input
                     type="number"
-                    value={engineForm.powerKw || 0}
+                    min="1"
+                    data-testid="input-engine-power"
+                    value={engineForm.powerKw ?? ''}
                     onChange={(e) =>
                       setEngineForm({
                         ...engineForm,
@@ -1128,15 +1548,54 @@ export const EquipmentPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
+                    额定转速 (rpm) *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={engineForm.ratedRpm ?? 1000}
+                    onChange={(e) =>
+                      setEngineForm({
+                        ...engineForm,
+                        ratedRpm: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
                     累计运行小时 (h)
                   </label>
                   <input
                     type="number"
-                    value={engineForm.runningHours || 0}
+                    min="0"
+                    data-testid="input-engine-rh"
+                    value={engineForm.runningHours ?? 0}
                     onChange={(e) =>
                       setEngineForm({
                         ...engineForm,
                         runningHours: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    下次计划大修小时 (PMS, h)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={engineForm.nextOverhaulHours ?? ''}
+                    placeholder="如：8000"
+                    onChange={(e) =>
+                      setEngineForm({
+                        ...engineForm,
+                        nextOverhaulHours: e.target.value
+                          ? Number(e.target.value)
+                          : undefined,
                       })
                     }
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg"
@@ -1169,6 +1628,7 @@ export const EquipmentPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
+                  data-testid="btn-submit-engine"
                   className="px-4 py-2 rounded-lg bg-navy-800 text-white hover:bg-navy-700 font-medium"
                 >
                   保存整机台账
@@ -1179,25 +1639,201 @@ export const EquipmentPage: React.FC = () => {
         </div>
       )}
 
-      {/* 新增二级部件弹窗 */}
-      {compModalSystemId && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-navy-900 text-white">
-              <h3 className="text-sm font-semibold">新增二级关键部件</h3>
+      {/* 新增一级系统弹窗 */}
+      {sysModalEngineId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sys-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4"
+        >
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-navy-900 text-white shrink-0">
+              <h3 id="sys-modal-title" className="text-sm font-semibold">
+                新增一级子系统
+              </h3>
               <button
                 type="button"
-                onClick={() => setCompModalSystemId(null)}
-                className="text-slate-300 hover:text-white"
+                aria-label="关闭弹窗"
+                onClick={() => setSysModalEngineId(null)}
+                className="text-slate-300 hover:text-white p-1 rounded"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form
-              onSubmit={handleCreateComponent}
-              className="p-5 space-y-3.5 text-xs"
+              noValidate
+              onSubmit={handleCreateSystem}
+              className="p-5 space-y-3.5 text-xs overflow-y-auto"
             >
-              <div className="grid grid-cols-2 gap-3">
+              {sysError && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2 font-medium"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{sysError}</span>
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    系统名称 *
+                  </label>
+                  <input
+                    required
+                    placeholder="如：高压共轨燃油系统"
+                    value={sysForm.name}
+                    onChange={(e) =>
+                      setSysForm({ ...sysForm, name: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    系统编码 *
+                  </label>
+                  <input
+                    required
+                    value={sysForm.code}
+                    onChange={(e) =>
+                      setSysForm({ ...sysForm, code: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    系统分类
+                  </label>
+                  <input
+                    value={sysForm.category}
+                    onChange={(e) =>
+                      setSysForm({ ...sysForm, category: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    责任班组
+                  </label>
+                  <input
+                    value={sysForm.maintainerTeam}
+                    onChange={(e) =>
+                      setSysForm({ ...sysForm, maintainerTeam: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    点检周期 (天)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={sysForm.inspectionCycleDays}
+                    onChange={(e) =>
+                      setSysForm({
+                        ...sysForm,
+                        inspectionCycleDays: Number(e.target.value),
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    运行状态
+                  </label>
+                  <select
+                    value={sysForm.status}
+                    onChange={(e) =>
+                      setSysForm({
+                        ...sysForm,
+                        status: e.target.value as EquipmentStatus,
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                  >
+                    <option value="运行中">运行中</option>
+                    <option value="维护中">维护中</option>
+                    <option value="停机检修">停机检修</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-medium text-slate-700 mb-1">
+                    技术规格指标
+                  </label>
+                  <input
+                    value={sysForm.specs}
+                    onChange={(e) =>
+                      setSysForm({ ...sysForm, specs: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSysModalEngineId(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  data-testid="btn-submit-system"
+                  className="px-4 py-2 rounded-lg bg-navy-800 text-white font-medium hover:bg-navy-700"
+                >
+                  确认新增系统
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 新增二级部件弹窗 */}
+      {compModalSystemId && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="comp-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4"
+        >
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-navy-900 text-white shrink-0">
+              <h3 id="comp-modal-title" className="text-sm font-semibold">
+                新增二级关键部件
+              </h3>
+              <button
+                type="button"
+                aria-label="关闭弹窗"
+                onClick={() => setCompModalSystemId(null)}
+                className="text-slate-300 hover:text-white p-1 rounded"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              noValidate
+              onSubmit={handleCreateComponent}
+              className="p-5 space-y-3.5 text-xs overflow-y-auto"
+            >
+              {compError && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-center gap-2 font-medium"
+                >
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{compError}</span>
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
                     部件名称 *
@@ -1252,7 +1888,7 @@ export const EquipmentPage: React.FC = () => {
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg"
                   />
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <label className="block font-medium text-slate-700 mb-1">
                     规格材质说明
                   </label>
@@ -1278,12 +1914,66 @@ export const EquipmentPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
+                  data-testid="btn-submit-component"
                   className="px-4 py-2 rounded-lg bg-navy-800 text-white font-medium"
                 >
                   确认新增
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 删除设备节点二次确认弹窗 */}
+      {deleteConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认删除设备节点"
+          className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-rose-500 shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">
+                  确认删除
+                  {deleteConfirm.type === 'engine'
+                    ? '整机台账'
+                    : deleteConfirm.type === 'system'
+                      ? '一级系统'
+                      : '二级部件'}
+                  ？
+                </h4>
+                <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  即将删除 <strong>{deleteConfirm.name}</strong>
+                  {deleteConfirm.type === 'engine'
+                    ? ' 及其下属全部一级系统与二级部件'
+                    : deleteConfirm.type === 'system'
+                      ? ' 及其下属全部二级部件'
+                      : ''}
+                  。该操作可从系统设置快照恢复，是否确认执行？
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirm(null)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs text-slate-600"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                data-testid="btn-confirm-delete-node"
+                onClick={handleConfirmDeleteNode}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700"
+              >
+                确认删除
+              </button>
+            </div>
           </div>
         </div>
       )}

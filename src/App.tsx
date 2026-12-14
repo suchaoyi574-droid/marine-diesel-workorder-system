@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Anchor,
   Bell,
   BookOpenCheck,
+  ChevronDown,
   ClipboardList,
   Database,
   FolderTree,
@@ -55,7 +56,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: 'equipment',
     label: '设备管理',
-    desc: 'F1 三型机三级树台账',
+    desc: 'F1 船机三级树台账',
     icon: FolderTree,
   },
   {
@@ -107,6 +108,34 @@ const AppShell: React.FC = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [showChangePwd, setShowChangePwd] = useState(false);
   const [showMyInbox, setShowMyInbox] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const inboxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onDocClick = (ev: MouseEvent) => {
+      const target = ev.target as Node;
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setShowUserMenu(false);
+      }
+      if (inboxRef.current && !inboxRef.current.contains(target)) {
+        setShowMyInbox(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setShowUserMenu(false);
+        setShowMyInbox(false);
+        setMobileNavOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   const visibleNavItems = useMemo(
     () => NAV_ITEMS.filter((item) => canAccessMenu(currentUser, item.key)),
@@ -280,14 +309,19 @@ const AppShell: React.FC = () => {
         </div>
       </aside>
 
-      {/* 移动端抽屉侧边栏 */}
+      {/* 移动端/平板抽屉侧边栏 */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label="主导航抽屉"
+        >
           <div
             className="fixed inset-0 bg-slate-900/60"
             onClick={() => setMobileNavOpen(false)}
           />
-          <aside className="relative w-64 bg-navy-900 text-white flex flex-col z-10 shadow-2xl">
+          <aside className="relative w-64 max-w-[82vw] bg-gradient-to-b from-[#061124] via-[#0b1c38] to-[#08152b] text-white flex flex-col z-10 shadow-2xl">
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Anchor className="w-5 h-5 text-sky-400" />
@@ -295,8 +329,9 @@ const AppShell: React.FC = () => {
               </div>
               <button
                 type="button"
+                aria-label="关闭导航菜单"
                 onClick={() => setMobileNavOpen(false)}
-                className="text-slate-300 hover:text-white"
+                className="text-slate-300 hover:text-white p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -308,37 +343,41 @@ const AppShell: React.FC = () => {
 
       {/* 主内容区域 */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* 顶部磨砂玻璃工具栏 */}
-        <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-6 h-16 flex items-center justify-between gap-3 shadow-[0_1px_12px_-4px_rgba(12,27,51,0.08)]">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* 顶部磨砂玻璃工具栏（右侧收纳次要项入用户下拉菜单，杜绝 1280/768/375px 标题遮挡） */}
+        <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-4 lg:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3 shadow-[0_1px_12px_-4px_rgba(12,27,51,0.08)] no-print">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0"
               aria-label="展开导航菜单"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-navy-900 whitespace-nowrap">
-                  {activeNavMeta?.label || '数据看板'}
-                </span>
-                <span className="hidden xl:inline-block text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap">
-                  {activeNavMeta?.desc}
-                </span>
-              </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                data-testid="header-page-title"
+                className="text-sm sm:text-base font-extrabold text-navy-900 whitespace-nowrap"
+              >
+                {activeNavMeta?.label || '数据看板'}
+              </span>
+              <span className="hidden xl:inline-block text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 whitespace-nowrap truncate max-w-[220px]">
+                {activeNavMeta?.desc}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* 我的派单实时提醒铃铛（指派给当前用户的未闭环工单） */}
-            <div className="relative shrink-0">
+            <div ref={inboxRef} className="relative shrink-0">
               <button
                 type="button"
                 data-testid="btn-my-assigned-bell"
-                onClick={() => setShowMyInbox((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition whitespace-nowrap ${
+                onClick={() => {
+                  setShowUserMenu(false);
+                  setShowMyInbox((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition whitespace-nowrap ${
                   newlyAssignedOrderIds.length > 0
                     ? 'bg-amber-50 border-amber-300 text-amber-800 ring-2 ring-amber-400/40 animate-pulse'
                     : myPendingAssignedOrders.length > 0
@@ -347,7 +386,7 @@ const AppShell: React.FC = () => {
                 }`}
                 title="查看指派给我的工单"
               >
-                <Bell className="w-3.5 h-3.5" />
+                <Bell className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">指派给我</span>
                 <span
                   data-testid="my-assigned-count"
@@ -364,7 +403,7 @@ const AppShell: React.FC = () => {
               </button>
 
               {showMyInbox && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] bg-white rounded-xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
                   <div className="px-4 py-3 bg-navy-900 text-white flex items-center justify-between">
                     <div className="text-xs font-bold flex items-center gap-1.5">
                       <UserCheck className="w-4 h-4 text-sky-300" />
@@ -372,6 +411,7 @@ const AppShell: React.FC = () => {
                     </div>
                     <button
                       type="button"
+                      aria-label="关闭待办列表"
                       onClick={() => setShowMyInbox(false)}
                       className="text-slate-300 hover:text-white"
                     >
@@ -419,7 +459,7 @@ const AppShell: React.FC = () => {
                               {eng?.name} · {flt?.faultName || wo.faultId}
                             </div>
                             <div className="text-[11px] text-slate-400 mt-0.5">
-                              {wo.faultLevel}故障 · 要求完成：{wo.planCompleteTime}
+                              {wo.faultLevel}故障{wo.cylinderUnit ? ` · ${wo.cylinderUnit}` : ''} · 限：{wo.planCompleteTime}
                             </div>
                           </button>
                         );
@@ -448,64 +488,113 @@ const AppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => openQuickCreateWorkOrder()}
-              className="hidden md:inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-sm hover:shadow transition whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-sm hover:shadow transition whitespace-nowrap shrink-0"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
               快速建单
             </button>
 
-            {/* 当前已登录身份芯片（带渐变首字头像） */}
-            <div
-              data-testid="current-user-chip"
-              className="flex items-center gap-2 bg-white/90 border border-slate-200/90 rounded-xl px-2.5 py-1 shadow-xs whitespace-nowrap shrink-0"
-            >
-              <span className="w-6 h-6 rounded-full bg-gradient-to-br from-navy-800 to-sky-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 shadow-sm">
-                {currentUser.name.slice(0, 1)}
-              </span>
-              <div className="text-xs leading-tight whitespace-nowrap">
-                <span className="font-bold text-slate-800">
+            {/* 精简用户身份菜单（大屏展示角色徽标，中等/小屏将角色资质、改密与退出优雅收纳至下拉菜单） */}
+            <div ref={userMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                data-testid="current-user-chip"
+                onClick={() => {
+                  setShowMyInbox(false);
+                  setShowUserMenu((v) => !v);
+                }}
+                aria-expanded={showUserMenu}
+                aria-haspopup="menu"
+                className="flex items-center gap-2 bg-white/95 hover:bg-slate-50 border border-slate-200/90 rounded-xl px-2.5 py-1.5 shadow-xs transition whitespace-nowrap shrink-0"
+              >
+                <span className="w-6 h-6 rounded-full bg-gradient-to-br from-navy-800 to-sky-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0 shadow-sm">
+                  {currentUser.name.slice(0, 1)}
+                </span>
+                <span className="text-xs font-bold text-slate-800">
                   {currentUser.name}
                 </span>
-                <span className="hidden lg:inline text-slate-400 ml-1">
-                  ({currentUser.jobTitle})
+                <span className="hidden 2xl:inline-flex items-center gap-1 border-l border-slate-200 pl-2">
+                  <RoleBadge role={currentUser.role} />
+                  <SkillLevelBadge level={currentUser.skillLevel} />
                 </span>
-              </div>
-              <div className="hidden sm:flex items-center gap-1 border-l border-slate-200 pl-2">
-                <RoleBadge role={currentUser.role} />
-                <SkillLevelBadge level={currentUser.skillLevel} />
-              </div>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </button>
+
+              {showUserMenu && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-64 bg-white rounded-xl border border-slate-200 shadow-2xl z-50 overflow-hidden"
+                >
+                  <div className="px-4 py-3 bg-gradient-to-r from-navy-900 to-navy-800 text-white space-y-1.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-full bg-sky-500/30 border border-sky-300/40 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                        {currentUser.name.slice(0, 1)}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate">
+                          {currentUser.name} · {currentUser.jobTitle}
+                        </div>
+                        <div className="text-[10px] text-sky-200 font-mono">
+                          工号：{currentUser.employeeNo} · {currentUser.department}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <RoleBadge role={currentUser.role} />
+                      <SkillLevelBadge level={currentUser.skillLevel} />
+                    </div>
+                  </div>
+                  <div className="p-1.5 space-y-1 text-xs">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        openQuickCreateWorkOrder();
+                      }}
+                      className="sm:hidden w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sky-700 hover:bg-sky-50 font-semibold"
+                    >
+                      <Plus className="w-4 h-4" />
+                      快速报修建单
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="btn-change-password"
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        setShowChangePwd(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-100 font-medium"
+                    >
+                      <KeyRound className="w-4 h-4 text-slate-500" />
+                      修改登录密码
+                    </button>
+                    <div className="border-t border-slate-100 my-1" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="btn-logout"
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        void logout();
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-rose-700 hover:bg-rose-50 font-semibold"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      安全退出 / 切换账号
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-
-            {/* 自助修改密码 */}
-            <button
-              type="button"
-              data-testid="btn-change-password"
-              onClick={() => setShowChangePwd(true)}
-              title="修改登录密码"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-            >
-              <KeyRound className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <span className="hidden md:inline">改密</span>
-            </button>
-
-            {/* 退出登录 / 切换账号 */}
-            <button
-              type="button"
-              data-testid="btn-logout"
-              onClick={() => void logout()}
-              title="安全退出登录并切换账号"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 text-xs font-semibold text-rose-700 hover:bg-rose-100 whitespace-nowrap shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>退出/切换</span>
-            </button>
           </div>
         </header>
 
-        {/* 页面内容画布 */}
+        {/* 页面内容画布（仅 opacity 过渡，不施加 transform，保证所有弹窗完美视口居中） */}
         <main
           key={activeMenu}
-          className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto animate-fade-up"
+          className="app-shell-main flex-1 p-3 sm:p-4 lg:p-6 max-w-[1600px] w-full mx-auto animate-page-in min-w-0"
         >
           {renderPage()}
         </main>

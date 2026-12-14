@@ -412,9 +412,14 @@ export const WorkOrderFlowchart: React.FC<WorkOrderFlowchartProps> = ({
               </span>
             ))}
           </div>
-          <div className="text-[11px] text-slate-500">
-            {model.engineName} → {model.systemName} → {model.componentName} ·{' '}
-            <strong className="text-slate-800">{model.faultName}</strong>
+          <div className="text-[11px] text-slate-500 break-words">
+            {model.engineName} → {model.systemName} → {model.componentName}
+            {order.cylinderUnit && (
+              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-mono text-[10px] font-semibold">
+                {order.cylinderUnit}
+              </span>
+            )}{' '}
+            · <strong className="text-slate-800">{model.faultName}</strong>
             {onSelectStep && (
               <span className="ml-2 text-slate-400">
                 （点击非相邻阶段节点可演示 F5 非法跳步拦截）
@@ -476,11 +481,11 @@ export const WorkOrderFlowchart: React.FC<WorkOrderFlowchartProps> = ({
         </span>
       </div>
 
-      {/* 主流程图画布（小屏支持横向滚动保持标准流程图拓扑不换行变形） */}
+      {/* 主流程图画布（紧凑排版，在常规 1280px 桌面端完整呈现全部 5 步不裁切，更小屏支持横向滑动） */}
       <div className="overflow-x-auto pb-1">
-        <div className="min-w-[760px]">
+        <div className="min-w-[660px]">
           {/* 5 阶段节点 + 有向箭头连线 */}
-          <div className="grid grid-cols-[1fr_26px_1fr_26px_1fr_26px_1fr_38px_1fr] items-center pt-3">
+          <div className="grid grid-cols-[1fr_20px_1fr_20px_1fr_20px_1fr_32px_1fr] items-center pt-3">
             {model.stages.map((stage, idx) => {
               const isPassedArrow = stage.state === 'completed';
               const isAcceptArrow = idx === 3; // 试车中 -> 已验收 的“合格 ✓”分支箭头

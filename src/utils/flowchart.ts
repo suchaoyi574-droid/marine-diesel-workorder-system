@@ -151,7 +151,8 @@ export function getUserOrderRelations(
 
   if (
     order.status === '试车中' &&
-    hasPermission(currentUser, 'accept_workorder')
+    hasPermission(currentUser, 'accept_workorder') &&
+    order.assigneeId !== currentUser.id
   ) {
     badges.push({
       type: 'need_accept',
@@ -160,7 +161,10 @@ export function getUserOrderRelations(
     });
   }
 
-  if (order.reportedBy.includes(currentUser.name)) {
+  if (
+    order.reportedBy.includes(currentUser.name) ||
+    order.logs[0]?.operatorId === currentUser.id
+  ) {
     badges.push({
       type: 'reported',
       label: '我报修的',
@@ -204,11 +208,13 @@ export function getRelevantWorkOrdersForUser(
   const approvalPending = workOrders.filter(
     (w) =>
       (w.status === '待派单' && canDispatch) ||
-      (w.status === '试车中' && canAccept)
+      (w.status === '试车中' && canAccept && w.assigneeId !== currentUser.id)
   );
 
-  const reportedAll = workOrders.filter((w) =>
-    w.reportedBy.includes(currentUser.name)
+  const reportedAll = workOrders.filter(
+    (w) =>
+      w.reportedBy.includes(currentUser.name) ||
+      w.logs[0]?.operatorId === currentUser.id
   );
 
   const relevantSet = new Map<string, WorkOrder>();
@@ -291,7 +297,8 @@ export function buildWorkOrderFlowchartModel(params: {
   const canSubmitTest =
     hasPermission(currentUser, 'submit_test') &&
     (isAssigneeMe || currentUser.role === 'admin');
-  const canAccept = hasPermission(currentUser, 'accept_workorder');
+  const canAccept =
+    hasPermission(currentUser, 'accept_workorder') && !isAssigneeMe;
 
   const resolveState = (idx: number): FlowNodeState => {
     if (idx < currentIdx) return 'completed';

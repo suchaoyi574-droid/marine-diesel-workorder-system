@@ -133,6 +133,7 @@ export class MarineDieselDB {
         manufacturer TEXT NOT NULL,
         commission_date TEXT NOT NULL,
         running_hours REAL NOT NULL,
+        next_overhaul_hours REAL,
         last_overhaul_date TEXT NOT NULL,
         next_maintenance_date TEXT NOT NULL,
         status TEXT NOT NULL,
@@ -216,6 +217,8 @@ export class MarineDieselDB {
         engine_id TEXT NOT NULL,
         system_id TEXT NOT NULL,
         component_id TEXT NOT NULL,
+        cylinder_unit TEXT,
+        engine_running_hours REAL,
         fault_id TEXT NOT NULL,
         fault_level TEXT NOT NULL,
         spare_parts_hint TEXT NOT NULL,
@@ -232,10 +235,13 @@ export class MarineDieselDB {
         assignee_skill_level TEXT,
         dispatched_at TEXT,
         started_at TEXT,
+        loto_checklist_json TEXT,
         submitted_for_test_at TEXT,
         accepted_at TEXT,
         repair_record TEXT,
         repair_hours REAL,
+        trial_metrics_json TEXT,
+        accepted_by_signature TEXT,
         satisfaction_score INTEGER,
         acceptance_comment TEXT,
         reviewed INTEGER NOT NULL DEFAULT 0,
@@ -307,6 +313,21 @@ export class MarineDieselDB {
       CREATE INDEX IF NOT EXISTS idx_work_order_logs_wo ON work_order_logs(work_order_id, seq);
       CREATE INDEX IF NOT EXISTS idx_login_logs_ts ON login_logs(timestamp DESC);
     `);
+
+    // 兼容既有数据库文件的增量字段迁移
+    const ensureColumn = (table, colDef) => {
+      const colName = colDef.split(/\s+/)[0];
+      const existing = this.db.prepare(`PRAGMA table_info(${table})`).all();
+      if (!existing.some((c) => c.name === colName)) {
+        this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${colDef}`);
+      }
+    };
+    ensureColumn('engines', 'next_overhaul_hours REAL');
+    ensureColumn('work_orders', 'cylinder_unit TEXT');
+    ensureColumn('work_orders', 'engine_running_hours REAL');
+    ensureColumn('work_orders', 'loto_checklist_json TEXT');
+    ensureColumn('work_orders', 'trial_metrics_json TEXT');
+    ensureColumn('work_orders', 'accepted_by_signature TEXT');
   }
 
   ensureAuthAccountsSynced() {
@@ -388,9 +409,9 @@ export class MarineDieselDB {
         INSERT INTO engines (
           id, code, name, model_series, power_kw, rated_rpm, cylinders,
           bore_stroke_mm, vessel_name, cabin_location, serial_no, manufacturer,
-          commission_date, running_hours, last_overhaul_date, next_maintenance_date,
+          commission_date, running_hours, next_overhaul_hours, last_overhaul_date, next_maintenance_date,
           status, description
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const e of state.engines || []) {
         insEng.run(
@@ -408,6 +429,7 @@ export class MarineDieselDB {
           e.manufacturer || '',
           e.commissionDate || '',
           Number(e.runningHours) || 0,
+          e.nextOverhaulHours !== undefined ? Number(e.nextOverhaulHours) : null,
           e.lastOverhaulDate || '',
           e.nextMaintenanceDate || '',
           e.status || '运行中',
@@ -526,14 +548,15 @@ export class MarineDieselDB {
 
       const insWo = this.db.prepare(`
         INSERT INTO work_orders (
-          id, order_no, engine_id, system_id, component_id, fault_id, fault_level,
+          id, order_no, engine_id, system_id, component_id, cylinder_unit, engine_running_hours,
+          fault_id, fault_level,
           spare_parts_hint, spare_parts_json, fault_description, priority,
           reported_by, plan_complete_time, status, created_at, updated_at,
           assignee_id, assignee_name, assignee_skill_level, dispatched_at,
-          started_at, submitted_for_test_at, accepted_at, repair_record,
-          repair_hours, satisfaction_score, acceptance_comment, reviewed,
+          started_at, loto_checklist_json, submitted_for_test_at, accepted_at, repair_record,
+          repair_hours, trial_metrics_json, accepted_by_signature, satisfaction_score, acceptance_comment, reviewed,
           rollback_count, last_rollback_reason
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const insLog = this.db.prepare(`
         INSERT INTO work_order_logs (
@@ -550,6 +573,8 @@ export class MarineDieselDB {
           w.engineId,
           w.systemId,
           w.componentId,
+          w.cylinderUnit ?? null,
+          w.engineRunningHours !== undefined ? Number(w.engineRunningHours) : null,
           w.faultId,
           w.faultLevel,
           w.sparePartsHint || '',
@@ -566,10 +591,13 @@ export class MarineDieselDB {
           w.assigneeSkillLevel ?? null,
           w.dispatchedAt ?? null,
           w.startedAt ?? null,
+          w.lotoChecklist ? JSON.stringify(w.lotoChecklist) : null,
           w.submittedForTestAt ?? null,
           w.acceptedAt ?? null,
           w.repairRecord ?? null,
           w.repairHours ?? null,
+          w.trialMetrics ? JSON.stringify(w.trialMetrics) : null,
+          w.acceptedBySignature ?? null,
           w.satisfactionScore ?? null,
           w.acceptanceComment ?? null,
           w.reviewed ? 1 : 0,
@@ -630,6 +658,9 @@ export class MarineDieselDB {
         manufacturer: r.manufacturer,
         commissionDate: r.commission_date,
         runningHours: r.running_hours,
+        ...(r.next_overhaul_hours !== null && r.next_overhaul_hours !== undefined
+          ? { nextOverhaulHours: r.next_overhaul_hours }
+          : {}),
         lastOverhaulDate: r.last_overhaul_date,
         nextMaintenanceDate: r.next_maintenance_date,
         status: r.status,
@@ -748,6 +779,10 @@ export class MarineDieselDB {
         engineId: r.engine_id,
         systemId: r.system_id,
         componentId: r.component_id,
+        ...(r.cylinder_unit ? { cylinderUnit: r.cylinder_unit } : {}),
+        ...(r.engine_running_hours !== null && r.engine_running_hours !== undefined
+          ? { engineRunningHours: r.engine_running_hours }
+          : {}),
         faultId: r.fault_id,
         faultLevel: r.fault_level,
         sparePartsHint: r.spare_parts_hint,
@@ -766,6 +801,9 @@ export class MarineDieselDB {
           : {}),
         ...(r.dispatched_at ? { dispatchedAt: r.dispatched_at } : {}),
         ...(r.started_at ? { startedAt: r.started_at } : {}),
+        ...(r.loto_checklist_json
+          ? { lotoChecklist: JSON.parse(r.loto_checklist_json) }
+          : {}),
         ...(r.submitted_for_test_at
           ? { submittedForTestAt: r.submitted_for_test_at }
           : {}),
@@ -773,6 +811,12 @@ export class MarineDieselDB {
         ...(r.repair_record ? { repairRecord: r.repair_record } : {}),
         ...(r.repair_hours !== null && r.repair_hours !== undefined
           ? { repairHours: r.repair_hours }
+          : {}),
+        ...(r.trial_metrics_json
+          ? { trialMetrics: JSON.parse(r.trial_metrics_json) }
+          : {}),
+        ...(r.accepted_by_signature
+          ? { acceptedBySignature: r.accepted_by_signature }
           : {}),
         ...(r.satisfaction_score !== null && r.satisfaction_score !== undefined
           ? { satisfactionScore: r.satisfaction_score }

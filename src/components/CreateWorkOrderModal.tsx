@@ -1,9 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Package, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, Gauge, Package, ShieldCheck, X } from 'lucide-react';
 import { useApp, type QuickCreateDraft } from '../context/AppContext';
 import type { Priority } from '../types';
 import { FaultLevelBadge } from './Badges';
 import { formatSparePartsText } from '../utils/csvHelper';
+import {
+  generateNextWorkOrderNo,
+  getCylinderUnitOptions,
+  validatePlanCompleteTime,
+} from '../utils/stateMachine';
 
 interface Props {
   open: boolean;
@@ -21,24 +26,46 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   const [engineId, setEngineId] = useState('');
   const [systemId, setSystemId] = useState('');
   const [componentId, setComponentId] = useState('');
+  const [cylinderUnit, setCylinderUnit] = useState('');
+  const [engineRunningHours, setEngineRunningHours] = useState('');
   const [faultId, setFaultId] = useState('');
   const [sparePartsHint, setSparePartsHint] = useState('');
   const [faultDescription, setFaultDescription] = useState('');
   const [priority, setPriority] = useState<Priority>('紧急');
   const [reportedBy, setReportedBy] = useState('');
-  const [planCompleteTime, setPlanCompleteTime] = useState('2026-12-05 18:00');
+  const [planCompleteTime, setPlanCompleteTime] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Esc 快捷键关闭弹窗
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   // 打开弹窗时初始化默认值或快捷草稿
   useEffect(() => {
     if (!open) return;
     setErrors({});
-    setEngineId(initialDraft?.engineId || '');
-    setSystemId(initialDraft?.systemId || '');
-    setComponentId(initialDraft?.componentId || '');
+    const initEngineId = initialDraft?.engineId || '';
+    const initSysId = initialDraft?.systemId || '';
+    const initCompId = initialDraft?.componentId || '';
+    setEngineId(initEngineId);
+    setSystemId(initSysId);
+    setComponentId(initCompId);
     setFaultId(initialDraft?.faultId || '');
     setPriority('紧急');
     setReportedBy(`${currentUser.department} - ${currentUser.name}`);
+
+    const eng = state.engines.find((e) => e.id === initEngineId);
+    const sys = state.systems.find((s) => s.id === initSysId);
+    const cmp = state.components.find((c) => c.id === initCompId);
+    setEngineRunningHours(eng ? String(eng.runningHours) : '');
+    const defaultUnits = getCylinderUnitOptions(eng, sys?.name, cmp?.name);
+    setCylinderUnit(initEngineId ? defaultUnits[0] || '#1 缸' : '');
 
     const tomorrow = new Date(Date.now() + 48 * 3600 * 1000);
     const defaultPlan = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')} 18:00`;
@@ -56,14 +83,39 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialDraft]);
 
+  const selectedEngine = useMemo(
+    () => state.engines.find((e) => e.id === engineId),
+    [state.engines, engineId]
+  );
+
   const systems = useMemo(
     () => state.systems.filter((s) => s.engineId === engineId),
     [state.systems, engineId]
   );
 
+  const selectedSystem = useMemo(
+    () => state.systems.find((s) => s.id === systemId),
+    [state.systems, systemId]
+  );
+
   const components = useMemo(
     () => state.components.filter((c) => c.systemId === systemId),
     [state.components, systemId]
+  );
+
+  const selectedComponent = useMemo(
+    () => state.components.find((c) => c.id === componentId),
+    [state.components, componentId]
+  );
+
+  const cylinderOptions = useMemo(
+    () =>
+      getCylinderUnitOptions(
+        selectedEngine,
+        selectedSystem?.name,
+        selectedComponent?.name
+      ),
+    [selectedEngine, selectedSystem?.name, selectedComponent?.name]
   );
 
   const faults = useMemo(
@@ -76,12 +128,11 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     [state.faults, faultId]
   );
 
-  // 预览工单编号（字段1）
-  const previewOrderNo = useMemo(() => {
-    const now = new Date();
-    const d = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-    return `WO-${d}-${String(state.workOrders.length + 1).padStart(3, '0')}`;
-  }, [state.workOrders.length]);
+  // 预览工单编号与后端/Context 落库编号 100% 同源一致
+  const previewOrderNo = useMemo(
+    () => generateNextWorkOrderNo(state.workOrders),
+    [state.workOrders]
+  );
 
   if (!open) return null;
 
@@ -91,7 +142,11 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     setComponentId('');
     setFaultId('');
     setSparePartsHint('');
-    setErrors((prev) => ({ ...prev, engineId: '' }));
+    const eng = state.engines.find((e) => e.id === val);
+    setEngineRunningHours(eng ? String(eng.runningHours) : '');
+    const opts = getCylinderUnitOptions(eng);
+    setCylinderUnit(val ? opts[0] || '#1 缸' : '');
+    setErrors((prev) => ({ ...prev, engineId: '', engineRunningHours: '' }));
   };
 
   const handleSystemChange = (val: string) => {
@@ -99,6 +154,9 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     setComponentId('');
     setFaultId('');
     setSparePartsHint('');
+    const sys = state.systems.find((s) => s.id === val);
+    const opts = getCylinderUnitOptions(selectedEngine, sys?.name);
+    setCylinderUnit(opts[0] || '#1 缸');
     setErrors((prev) => ({ ...prev, systemId: '' }));
   };
 
@@ -106,6 +164,13 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     setComponentId(val);
     setFaultId('');
     setSparePartsHint('');
+    const cmp = state.components.find((c) => c.id === val);
+    const opts = getCylinderUnitOptions(
+      selectedEngine,
+      selectedSystem?.name,
+      cmp?.name
+    );
+    setCylinderUnit(opts[0] || '#1 缸');
     setErrors((prev) => ({ ...prev, componentId: '' }));
   };
 
@@ -123,19 +188,28 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     setErrors((prev) => ({ ...prev, faultId: '' }));
   };
 
-  // F3 必填项严格校验
+  // F3 必填项与业务边界严格校验（含完成时限不早于当前时间、运行小时非负）
   const validate = () => {
     const nextErrors: Record<string, string> = {};
     if (!engineId) nextErrors.engineId = '请选择整机型号（第1级）';
     if (!systemId) nextErrors.systemId = '请选择一级系统（第2级）';
     if (!componentId) nextErrors.componentId = '请选择二级部件（第3级）';
     if (!faultId) nextErrors.faultId = '请选择标准故障条目（第4级）';
+    if (engineRunningHours.trim()) {
+      const rh = Number(engineRunningHours);
+      if (Number.isNaN(rh) || rh < 0) {
+        nextErrors.engineRunningHours = '主机当前运转小时数必须为非负数';
+      }
+    }
     if (!faultDescription.trim() || faultDescription.trim().length < 5) {
       nextErrors.faultDescription = '请填写不少于5字的故障现象详细描述与工况参数';
     }
     if (!reportedBy.trim()) nextErrors.reportedBy = '请填写报修人或报修班组';
-    if (!planCompleteTime.trim())
-      nextErrors.planCompleteTime = '请填写要求完成时间';
+    const timeCheck = validatePlanCompleteTime(planCompleteTime);
+    if (!timeCheck.valid) {
+      nextErrors.planCompleteTime =
+        timeCheck.reason || '要求完成时间不可早于当前时间';
+    }
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
@@ -143,10 +217,15 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
+    const rhVal = engineRunningHours.trim()
+      ? Number(engineRunningHours)
+      : undefined;
     const res = createWorkOrder({
       engineId,
       systemId,
       componentId,
+      cylinderUnit: cylinderUnit.trim() || undefined,
+      engineRunningHours: rhVal,
       faultId,
       sparePartsHint,
       faultDescription,
@@ -156,30 +235,32 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     });
     if (res.ok) {
       onClose();
+    } else {
+      setErrors((prev) => ({ ...prev, submit: res.message }));
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-2 sm:p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-wo-title"
     >
-      <div className="bg-white rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[92vh]">
-        <div className="px-5 py-3.5 bg-navy-900 text-white flex items-center justify-between shrink-0">
-          <div>
-            <h3 id="create-wo-title" className="text-sm font-semibold">
-              新增船用柴油机维修工单（10字段标准建档）
+      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden flex flex-col max-h-[90dvh]">
+        <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-navy-950 to-navy-800 text-white flex items-center justify-between shrink-0">
+          <div className="min-w-0 pr-2">
+            <h3 id="create-wo-title" className="text-sm font-bold truncate">
+              新增船用柴油机维修工单（标准建档 · 含缸号与运转小时）
             </h3>
-            <p className="text-[11px] text-sky-200 mt-0.5">
-              内置「整机→系统→部件→故障」四级联动，自动匹配故障等级及建议备件清单
+            <p className="text-[11px] text-sky-200 mt-0.5 truncate">
+              内置「整机→系统→部件→故障」四级联动，自动匹配故障等级及建议备件清单（按 Esc 关闭）
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-300 hover:text-white p-1"
+            className="text-slate-300 hover:text-white p-1 shrink-0"
             aria-label="关闭弹窗"
           >
             <X className="w-4 h-4" />
@@ -189,16 +270,26 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="p-5 space-y-4 text-xs overflow-y-auto"
+          className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto"
         >
+          {errors.submit && (
+            <div
+              role="alert"
+              className="rounded-lg bg-rose-50 border border-rose-300 px-3 py-2 text-rose-700 font-medium"
+            >
+              {errors.submit}
+            </div>
+          )}
+
           {/* 字段1 & 字段9：工单编号 + 紧急程度 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
-                1. 工单编号（系统自动生成）
+                1. 工单编号（与落库编号严格一致）
               </label>
               <input
                 readOnly
+                data-testid="preview-order-no"
                 value={previewOrderNo}
                 className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg font-mono font-semibold text-navy-800"
               />
@@ -223,16 +314,16 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* 字段2~5：四级联动区域 */}
+          {/* 字段2~5：四级联动区域 + 缸号/单元号 + 主机运行小时 */}
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="font-semibold text-navy-900 flex items-center justify-between">
+            <div className="font-semibold text-navy-900 flex flex-wrap items-center justify-between gap-2">
               <span>设备定位与标准故障四级联动（字段 2 ~ 5）</span>
               <span className="text-[11px] font-normal text-slate-500">
-                逐级过滤，防止跨机型错配
+                逐级过滤，精确到缸号 / 单元号
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label
                   htmlFor="wo-engine"
@@ -245,13 +336,15 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                   value={engineId}
                   onChange={(e) => handleEngineChange(e.target.value)}
                   className={`w-full px-3 py-2 rounded-lg bg-white border ${
-                    errors.engineId ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-slate-300'
+                    errors.engineId
+                      ? 'border-rose-500 ring-1 ring-rose-500/30'
+                      : 'border-slate-300'
                   }`}
                 >
                   <option value="">-- 请选择整机型号 --</option>
                   {state.engines.map((e) => (
                     <option key={e.id} value={e.id}>
-                      {e.name}
+                      {e.name}（{e.vesselName}）
                     </option>
                   ))}
                 </select>
@@ -273,7 +366,9 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                   value={systemId}
                   onChange={(e) => handleSystemChange(e.target.value)}
                   className={`w-full px-3 py-2 rounded-lg bg-white border disabled:bg-slate-100 disabled:text-slate-400 ${
-                    errors.systemId ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-slate-300'
+                    errors.systemId
+                      ? 'border-rose-500 ring-1 ring-rose-500/30'
+                      : 'border-slate-300'
                   }`}
                 >
                   <option value="">
@@ -303,7 +398,9 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                   value={componentId}
                   onChange={(e) => handleComponentChange(e.target.value)}
                   className={`w-full px-3 py-2 rounded-lg bg-white border disabled:bg-slate-100 disabled:text-slate-400 ${
-                    errors.componentId ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-slate-300'
+                    errors.componentId
+                      ? 'border-rose-500 ring-1 ring-rose-500/30'
+                      : 'border-slate-300'
                   }`}
                 >
                   <option value="">
@@ -333,7 +430,9 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                   value={faultId}
                   onChange={(e) => handleFaultChange(e.target.value)}
                   className={`w-full px-3 py-2 rounded-lg bg-white border disabled:bg-slate-100 disabled:text-slate-400 ${
-                    errors.faultId ? 'border-rose-500 ring-1 ring-rose-500/30' : 'border-slate-300'
+                    errors.faultId
+                      ? 'border-rose-500 ring-1 ring-rose-500/30'
+                      : 'border-slate-300'
                   }`}
                 >
                   <option value="">
@@ -353,11 +452,68 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                   <p className="text-rose-600 mt-1">{errors.faultId}</p>
                 )}
               </div>
+
+              {/* 船机专业维度：缸号 / 单元号 + 当前运转小时 (RH) */}
+              <div>
+                <label
+                  htmlFor="wo-cylinder-unit"
+                  className="block font-medium text-slate-700 mb-1"
+                >
+                  缸号 / 单元定位（Cylinder / Unit No.）
+                </label>
+                <select
+                  id="wo-cylinder-unit"
+                  disabled={!engineId}
+                  value={cylinderUnit}
+                  onChange={(e) => setCylinderUnit(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 disabled:bg-slate-100"
+                >
+                  <option value="">-- 自动按机型定位 --</option>
+                  {cylinderOptions.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="wo-running-hours"
+                  className="flex items-center gap-1 font-medium text-slate-700 mb-1"
+                >
+                  <Gauge className="w-3.5 h-3.5 text-sky-600" />
+                  报修时主机运转小时 (RH / h)
+                </label>
+                <input
+                  id="wo-running-hours"
+                  type="number"
+                  min="0"
+                  step="1"
+                  disabled={!engineId}
+                  value={engineRunningHours}
+                  onChange={(e) => {
+                    setEngineRunningHours(e.target.value);
+                    setErrors((prev) => ({ ...prev, engineRunningHours: '' }));
+                  }}
+                  placeholder="自动带出主机当前运转小时"
+                  className={`w-full px-3 py-2 rounded-lg bg-white border disabled:bg-slate-100 font-mono ${
+                    errors.engineRunningHours
+                      ? 'border-rose-500'
+                      : 'border-slate-300'
+                  }`}
+                />
+                {errors.engineRunningHours && (
+                  <p className="text-rose-600 mt-1">
+                    {errors.engineRunningHours}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
           {/* 字段6 & 字段7：自动匹配故障等级 + 备件提示 */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
             <div className="sm:col-span-4">
               <label className="block font-semibold text-slate-700 mb-1">
                 6. 故障等级（自动匹配）
@@ -427,7 +583,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
           </div>
 
           {/* 字段10：报修人 + 要求完成时间 */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label
                 htmlFor="wo-reporter"
@@ -442,7 +598,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                   setReportedBy(e.target.value);
                   setErrors((prev) => ({ ...prev, reportedBy: '' }));
                 }}
-                placeholder="如：海巡018号 大管轮-马骏"
+                placeholder="如：远洋轮 A · 大管轮-马骏"
                 className={`w-full px-3 py-2 rounded-lg border ${
                   errors.reportedBy ? 'border-rose-500' : 'border-slate-300'
                 }`}
@@ -457,22 +613,32 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
                 htmlFor="wo-plan-time"
                 className="block font-semibold text-slate-700 mb-1"
               >
-                10b. 要求完成时间 <span className="text-rose-500">*</span>
+                10b. 要求完成时间（不得早于当前时间）{' '}
+                <span className="text-rose-500">*</span>
               </label>
               <input
                 id="wo-plan-time"
+                data-testid="input-plan-time"
                 value={planCompleteTime}
                 onChange={(e) => {
                   setPlanCompleteTime(e.target.value);
                   setErrors((prev) => ({ ...prev, planCompleteTime: '' }));
                 }}
                 placeholder="YYYY-MM-DD HH:mm"
-                className={`w-full px-3 py-2 rounded-lg border ${
-                  errors.planCompleteTime ? 'border-rose-500' : 'border-slate-300'
+                className={`w-full px-3 py-2 rounded-lg border font-mono ${
+                  errors.planCompleteTime
+                    ? 'border-rose-500 ring-1 ring-rose-500/30'
+                    : 'border-slate-300'
                 }`}
               />
               {errors.planCompleteTime && (
-                <p className="text-rose-600 mt-1">{errors.planCompleteTime}</p>
+                <p
+                  data-testid="plan-time-error"
+                  className="text-rose-600 mt-1 flex items-center gap-1"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  {errors.planCompleteTime}
+                </p>
               )}
             </div>
           </div>
@@ -487,7 +653,8 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-lg bg-navy-800 text-white font-semibold hover:bg-navy-700 shadow-sm"
+              data-testid="btn-submit-create-wo"
+              className="px-5 py-2 rounded-lg bg-gradient-to-r from-navy-800 to-sky-700 text-white font-semibold hover:from-navy-700 hover:to-sky-600 shadow-sm"
             >
               确认提交维修工单
             </button>

@@ -9,9 +9,13 @@ import {
   SEED_WORK_ORDERS,
 } from '../data/seedData';
 import {
+  STANDARD_LOTO_CHECKLIST,
   applyStatusTransition,
   canPersonnelHandleFault,
+  generateNextWorkOrderNo,
+  getCylinderUnitOptions,
   getEligibleDispatchPersonnel,
+  validatePlanCompleteTime,
   validateStatusTransition,
 } from '../utils/stateMachine';
 import { canAccessMenu, hasPermission } from '../utils/rbac';
@@ -22,6 +26,7 @@ import {
   exportEquipmentTreeToCsv,
   exportFaultsToCsv,
   exportPersonnelToCsv,
+  exportSpareCatalogToCsv,
   exportWorkOrdersToCsv,
   importFaultsFromCsv,
   importPersonnelFromCsv,
@@ -672,6 +677,140 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
 
       const p2 = loadUserPracticeProgress('ST-10');
       expect(Object.keys(p2.attempts)).toHaveLength(0);
+    });
+  });
+
+  // ================= 船舶轮机专业深化与审计回归保障 (P0/P1/P2) =================
+  describe('船舶轮机专业化与审计回归保障：编号一致、时间校验、LOTO安全、防自修自验、备件CSV与知识库准确性', () => {
+    it('统一工单编号生成应符合 WO-YYYY-MMDD-NNN 且严格递增', () => {
+      const fixedNow = new Date('2026-12-14T10:00:00');
+      const no1 = generateNextWorkOrderNo(SEED_WORK_ORDERS, fixedNow);
+      expect(no1).toBe('WO-2026-1214-027');
+      const no2 = generateNextWorkOrderNo(
+        [...SEED_WORK_ORDERS, { ...SEED_WORK_ORDERS[0], orderNo: no1 }],
+        fixedNow
+      );
+      expect(no2).toBe('WO-2026-1214-028');
+    });
+
+    it('要求完成时间校验应拦截 1999-01-01 等历史倒挂日期并放行未来日期', () => {
+      const now = new Date('2026-12-14T10:00:00');
+      const past = validatePlanCompleteTime('1999-01-01 00:00', now);
+      expect(past.valid).toBe(false);
+      expect(past.reason).toContain('不可早于当前时间');
+
+      const future = validatePlanCompleteTime('2026-12-15 18:00', now);
+      expect(future.valid).toBe(true);
+    });
+
+    it('开工前强制 LOTO 安全核查（3 项全选方可开工）且严禁承修人自修自验', () => {
+      const baseOrder: WorkOrder = JSON.parse(
+        JSON.stringify(
+          SEED_WORK_ORDERS.find(
+            (w) => w.status === '待派单' && w.faultLevel === '高级'
+          )!
+        )
+      );
+      const admin = SEED_PERSONNEL.find((p) => p.id === 'ST-01')!;
+      const supervisor = SEED_PERSONNEL.find((p) => p.id === 'ST-02')!;
+
+      // 派给 ST-01（陈工）
+      const dispatched = applyStatusTransition(baseOrder, '已派单', {
+        operator: supervisor,
+        assignee: admin,
+      });
+      expect(dispatched.success).toBe(true);
+      if (!dispatched.success) return;
+
+      // 仅勾选 2 项 LOTO 应被安全规程拦截
+      const failLoto = applyStatusTransition(dispatched.order, '维修中', {
+        operator: admin,
+        requireLotoCheck: true,
+        lotoChecklist: STANDARD_LOTO_CHECKLIST.slice(0, 2),
+      });
+      expect(failLoto.success).toBe(false);
+      if (!failLoto.success) {
+        expect(failLoto.reason).toContain('LOTO');
+      }
+
+      // 全部 3 项 LOTO 勾选后允许开工
+      const okLoto = applyStatusTransition(dispatched.order, '维修中', {
+        operator: admin,
+        requireLotoCheck: true,
+        lotoChecklist: [...STANDARD_LOTO_CHECKLIST],
+      });
+      expect(okLoto.success).toBe(true);
+      if (!okLoto.success) return;
+      expect(okLoto.order.lotoChecklist).toHaveLength(3);
+
+      // 提请试车
+      const testing = applyStatusTransition(okLoto.order, '试车中', {
+        operator: admin,
+        repairRecord: '完成吊缸换环并复装间隙',
+        repairHours: 8,
+      });
+      expect(testing.success).toBe(true);
+      if (!testing.success) return;
+
+      // 承修人自己（ST-01）点击验收应被职责分离硬性拦截
+      const selfAccept = applyStatusTransition(testing.order, '已验收', {
+        operator: admin,
+        repairHours: 8,
+        satisfactionScore: 5,
+        acceptanceComment: '试图自修自验',
+      });
+      expect(selfAccept.success).toBe(false);
+      if (!selfAccept.success) {
+        expect(selfAccept.reason).toContain('职责分离');
+      }
+
+      // 另一名轮机主管（ST-02）附带热工参数与电子签字验收成功
+      const chiefAccept = applyStatusTransition(testing.order, '已验收', {
+        operator: supervisor,
+        repairHours: 8,
+        satisfactionScore: 5,
+        acceptanceComment: '试车各缸排温与爆发压力均衡合格',
+        acceptedBySignature: '李工（大管轮 2/E）',
+        trialMetrics: {
+          exhaustTempC: 348,
+          pmaxBar: 162,
+          pcompBar: 132,
+          scavengePressureBar: 2.9,
+          lubeOilTempC: 53,
+          lubeOilPressureBar: 4.3,
+        },
+      });
+      expect(chiefAccept.success).toBe(true);
+      if (!chiefAccept.success) return;
+      expect(chiefAccept.order.acceptedBySignature).toBe('李工（大管轮 2/E）');
+      expect(chiefAccept.order.trialMetrics?.pmaxBar).toBe(162);
+    });
+
+    it('108 条标准故障库不应存在不合理故障名与重复错别字，且支持缸号定位、PMS大修小时与备件CSV导出', () => {
+      for (const flt of SEED_FAULTS) {
+        expect(flt.faultName).not.toContain('气缸盖卡滞');
+        expect(flt.faultName).not.toContain('空冷器卡滞');
+        expect(flt.faultName).not.toContain('中冷器卡滞');
+        for (const sp of flt.spareParts) {
+          expect(sp.partName).not.toContain('组件组件');
+        }
+      }
+
+      // 三型机均配置 PMS 计划大修小时数，且缸号选项按 6 缸 / 20V 机精确匹配
+      for (const eng of SEED_ENGINES) {
+        expect(eng.nextOverhaulHours).toBeGreaterThan(0);
+      }
+      const manEngine = SEED_ENGINES[0];
+      const mtuEngine = SEED_ENGINES[2];
+      expect(getCylinderUnitOptions(manEngine, '曲柄连杆机构', '活塞组件')).toContain('#1 缸');
+      expect(getCylinderUnitOptions(mtuEngine, '曲柄连杆机构', '活塞组件')).toContain('A10 缸');
+      expect(getCylinderUnitOptions(mtuEngine, '曲柄连杆机构', '活塞组件')).toContain('B10 缸');
+      expect(getCylinderUnitOptions(manEngine, '增压进排气系统', '废气涡轮增压器')).toContain('T/C #1 增压器');
+
+      // 备件库存表导出 CSV（含 UTF-8 BOM 与 15 项完整数据）
+      const spareCsv = exportSpareCatalogToCsv(SEED_SPARE_CATALOG);
+      expect(spareCsv.startsWith(UTF8_BOM)).toBe(true);
+      expect(parseCsvText(spareCsv).records).toHaveLength(15);
     });
   });
 });

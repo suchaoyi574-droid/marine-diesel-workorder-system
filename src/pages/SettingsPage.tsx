@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArchiveRestore,
@@ -81,6 +81,7 @@ export const SettingsPage: React.FC = () => {
     state,
     dbStatus,
     refreshFromDatabase,
+    authSession,
     loginLogs,
     accountsMeta,
     adminResetUserPassword,
@@ -108,17 +109,228 @@ export const SettingsPage: React.FC = () => {
   } | null>(null);
   const [loadingTable, setLoadingTable] = useState(false);
 
-  const handleLoadTablePreview = async (tbl: string) => {
-    setSelectedDbTable(tbl);
-    if (dbStatus.mode !== 'sqlite') {
-      setTablePreview(null);
-      return;
-    }
-    setLoadingTable(true);
-    const res = await fetchDbTablePreview(tbl, 30);
-    setTablePreview(res);
-    setLoadingTable(false);
-  };
+  const buildLocalTablePreview = useCallback(
+    (tbl: string): { table: string; count: number; rows: Record<string, unknown>[] } => {
+      switch (tbl) {
+        case 'engines':
+          return {
+            table: tbl,
+            count: state.engines.length,
+            rows: state.engines.slice(0, 30).map((e) => ({
+              id: e.id,
+              code: e.code,
+              name: e.name,
+              power_kw: e.powerKw,
+              running_hours: e.runningHours,
+              next_overhaul_hours: e.nextOverhaulHours ?? '',
+              vessel: e.vesselName,
+              status: e.status,
+            })),
+          };
+        case 'systems':
+          return {
+            table: tbl,
+            count: state.systems.length,
+            rows: state.systems.slice(0, 30).map((s) => ({
+              id: s.id,
+              engine_id: s.engineId,
+              code: s.code,
+              name: s.name,
+              category: s.category,
+              team: s.maintainerTeam,
+              cycle_days: s.inspectionCycleDays,
+              status: s.status,
+            })),
+          };
+        case 'components':
+          return {
+            table: tbl,
+            count: state.components.length,
+            rows: state.components.slice(0, 30).map((c) => ({
+              id: c.id,
+              system_id: c.systemId,
+              code: c.code,
+              name: c.name,
+              criticality: c.criticality,
+              current_hours: c.currentHours,
+              life_hours: c.serviceLifeHours,
+              status: c.status,
+            })),
+          };
+        case 'spare_parts':
+          return {
+            table: tbl,
+            count: state.spareCatalog.length,
+            rows: state.spareCatalog.slice(0, 30).map((sp) => ({
+              part_code: sp.partCode,
+              part_name: sp.partName,
+              spec: sp.spec,
+              applicable_engine: sp.applicableEngine,
+              stock_quantity: sp.stockQuantity,
+              unit: sp.unit,
+              stock_status:
+                sp.stockQuantity <= 0
+                  ? '缺货'
+                  : sp.stockQuantity <= 3
+                    ? '偏低'
+                    : '充足',
+            })),
+          };
+        case 'faults':
+          return {
+            table: tbl,
+            count: state.faults.length,
+            rows: state.faults.slice(0, 30).map((f) => ({
+              id: f.id,
+              code: f.code,
+              engine_id: f.engineId,
+              fault_name: f.faultName,
+              fault_level: f.faultLevel,
+              est_hours: f.estimatedHours,
+            })),
+          };
+        case 'personnel':
+          return {
+            table: tbl,
+            count: state.personnel.length,
+            rows: state.personnel.slice(0, 30).map((p) => ({
+              id: p.id,
+              employee_no: p.employeeNo,
+              name: p.name,
+              role: p.roleLabel,
+              skill_level: p.skillLevel,
+              department: p.department,
+              active: p.active ? '在岗' : '停用',
+            })),
+          };
+        case 'user_accounts': {
+          const list =
+            accountsMeta.length > 0
+              ? accountsMeta.map((a) => {
+                  const person = state.personnel.find((p) => p.id === a.userId);
+                  return {
+                    user_id: a.userId,
+                    username: a.username,
+                    name: person?.name || '-',
+                    role: person?.roleLabel || '-',
+                    failed_attempts: a.failedAttempts,
+                    last_login_at: a.lastLoginAt || '-',
+                  };
+                })
+              : state.personnel.map((p) => ({
+                  user_id: p.id,
+                  username: p.employeeNo,
+                  name: p.name,
+                  role: p.roleLabel,
+                  active: p.active ? '启用' : '停用',
+                }));
+          return { table: tbl, count: list.length, rows: list.slice(0, 30) };
+        }
+        case 'auth_sessions':
+          return {
+            table: tbl,
+            count: authSession ? 1 : 0,
+            rows: authSession
+              ? [
+                  {
+                    user_id: authSession.userId,
+                    username: authSession.username,
+                    auth_source: authSession.authSource,
+                    remember_me: authSession.rememberMe ? '是' : '否',
+                    expires_at: authSession.expiresAt,
+                  },
+                ]
+              : [],
+          };
+        case 'login_logs':
+          return {
+            table: tbl,
+            count: loginLogs.length,
+            rows: loginLogs.slice(0, 30).map((l) => ({
+              id: l.id,
+              username: l.username,
+              user_name: l.userName || '-',
+              role: l.roleLabel || '-',
+              success: l.success ? '成功' : '失败',
+              message: l.message,
+              timestamp: l.timestamp,
+            })),
+          };
+        case 'work_order_logs': {
+          const allLogs = state.workOrders.flatMap((w) =>
+            w.logs.map((lg) => ({
+              order_no: w.orderNo,
+              timestamp: lg.timestamp,
+              operator: lg.operatorName,
+              action: lg.actionLabel,
+              from_status: lg.fromStatus || '-',
+              to_status: lg.toStatus,
+              comment: lg.comment,
+            }))
+          );
+          return {
+            table: tbl,
+            count: allLogs.length,
+            rows: allLogs.slice(0, 30),
+          };
+        }
+        case 'db_snapshots':
+          return {
+            table: tbl,
+            count: snapshots.length,
+            rows: snapshots.slice(0, 30).map((s) => ({
+              id: s.id,
+              label: s.label,
+              created_at: s.createdAt,
+              operator: s.operatorName,
+              engines: s.summary.engines,
+              faults: s.summary.faults,
+              work_orders: s.summary.workOrders,
+            })),
+          };
+        case 'work_orders':
+        default:
+          return {
+            table: 'work_orders',
+            count: state.workOrders.length,
+            rows: state.workOrders.slice(0, 30).map((w) => ({
+              order_no: w.orderNo,
+              engine_id: w.engineId,
+              cylinder_unit: w.cylinderUnit || '-',
+              fault_level: w.faultLevel,
+              priority: w.priority,
+              status: w.status,
+              assignee: w.assigneeName || '待派单',
+              reported_by: w.reportedBy,
+              created_at: w.createdAt,
+            })),
+          };
+      }
+    },
+    [
+      state,
+      accountsMeta,
+      authSession,
+      loginLogs,
+      snapshots,
+    ]
+  );
+
+  const handleLoadTablePreview = useCallback(
+    async (tbl: string) => {
+      setSelectedDbTable(tbl);
+      if (dbStatus.mode !== 'sqlite') {
+        setTablePreview(buildLocalTablePreview(tbl));
+        return;
+      }
+      setLoadingTable(true);
+      const res = await fetchDbTablePreview(tbl, 30);
+      setTablePreview(res ?? buildLocalTablePreview(tbl));
+      setLoadingTable(false);
+    },
+    [dbStatus.mode, buildLocalTablePreview]
+  );
+
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [editingFault, setEditingFault] = useState<FaultDefinition | null>(
     null
@@ -127,6 +339,25 @@ export const SettingsPage: React.FC = () => {
     null | 'clear_orders' | 'reset_seed'
   >(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
+
+  // 打开“存储引擎状态”页签时自动加载当前选中表的预览
+  useEffect(() => {
+    if (tab === 'database') {
+      void handleLoadTablePreview(selectedDbTable);
+    }
+  }, [tab, selectedDbTable, handleLoadTablePreview]);
+
+  // Esc 快捷关闭设置页弹窗
+  useEffect(() => {
+    if (!editingFault && !confirmAction) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (confirmAction) setConfirmAction(null);
+      else if (editingFault) setEditingFault(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingFault, confirmAction]);
 
   if (!hasPermission(currentUser, 'access_settings')) {
     return (
@@ -230,7 +461,7 @@ export const SettingsPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setTab(item.key);
-                if (item.key === 'database' && dbStatus.mode === 'sqlite' && !tablePreview) {
+                if (item.key === 'database') {
                   void handleLoadTablePreview(selectedDbTable);
                 }
               }}
@@ -349,11 +580,12 @@ export const SettingsPage: React.FC = () => {
               ].map(([tblName, fallbackCount]) => {
                 const name = String(tblName);
                 const count = dbStatus.tables?.[name] ?? Number(fallbackCount);
-                const active = selectedDbTable === name && dbStatus.mode === 'sqlite';
+                const active = selectedDbTable === name;
                 return (
                   <button
                     key={name}
                     type="button"
+                    data-testid={`db-table-card-${name}`}
                     onClick={() => void handleLoadTablePreview(name)}
                     className={`rounded-lg border p-3 text-left transition ${
                       active
@@ -379,64 +611,77 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 实时 SQLite 表内容浏览器 */}
-          {dbStatus.mode === 'sqlite' && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
-                <div className="font-bold text-slate-800 flex items-center gap-1.5">
-                  <Table2 className="w-4 h-4 text-sky-600" />
-                  SQLite 实时表记录浏览：{DB_TABLE_LABELS[selectedDbTable] || selectedDbTable}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleLoadTablePreview(selectedDbTable)}
-                  className="px-2.5 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
-                >
-                  {loadingTable ? '查询中...' : '执行 SELECT 查询'}
-                </button>
+          {/* 实时数据表内容浏览器（SQLite 与本地离线模式均支持即时预览） */}
+          <div
+            data-testid="settings-table-preview"
+            className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"
+          >
+            <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+              <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                <Table2 className="w-4 h-4 text-sky-600" />
+                {dbStatus.mode === 'sqlite'
+                  ? 'SQLite 实时表记录浏览：'
+                  : '本地离线存储表数据预览：'}
+                {DB_TABLE_LABELS[selectedDbTable] || selectedDbTable}
+                {tablePreview && (
+                  <span className="text-[11px] font-mono font-normal text-slate-500 ml-1">
+                    （共 {tablePreview.count} 行，展示前 {tablePreview.rows.length} 行）
+                  </span>
+                )}
               </div>
-              {tablePreview && tablePreview.rows.length > 0 ? (
-                <div className="overflow-x-auto max-h-80">
-                  <table className="w-full text-[11px] text-left">
-                    <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
-                      <tr>
+              <button
+                type="button"
+                onClick={() => void handleLoadTablePreview(selectedDbTable)}
+                className="px-2.5 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
+              >
+                {loadingTable
+                  ? '查询中...'
+                  : dbStatus.mode === 'sqlite'
+                    ? '执行 SELECT 查询'
+                    : '刷新当前表预览'}
+              </button>
+            </div>
+            {tablePreview && tablePreview.rows.length > 0 ? (
+              <div className="overflow-x-auto max-h-80">
+                <table className="w-full text-[11px] text-left">
+                  <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 sticky top-0">
+                    <tr>
+                      {Object.keys(tablePreview.rows[0])
+                        .slice(0, 9)
+                        .map((col) => (
+                          <th
+                            key={col}
+                            className="py-2 px-3 font-mono whitespace-nowrap"
+                          >
+                            {col}
+                          </th>
+                        ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {tablePreview.rows.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50">
                         {Object.keys(tablePreview.rows[0])
                           .slice(0, 9)
                           .map((col) => (
-                            <th
+                            <td
                               key={col}
-                              className="py-2 px-3 font-mono whitespace-nowrap"
+                              className="py-1.5 px-3 max-w-[180px] truncate text-slate-700"
                             >
-                              {col}
-                            </th>
+                              {String(row[col] ?? '')}
+                            </td>
                           ))}
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {tablePreview.rows.map((row, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          {Object.keys(tablePreview.rows[0])
-                            .slice(0, 9)
-                            .map((col) => (
-                              <td
-                                key={col}
-                                className="py-1.5 px-3 max-w-[180px] truncate text-slate-700"
-                              >
-                                {String(row[col] ?? '')}
-                              </td>
-                            ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="py-8 text-center text-slate-400">
-                  点击上方任意数据表卡片，或点击右上角「执行 SELECT 查询」查看 SQLite 实时存储记录
-                </div>
-              )}
-            </div>
-          )}
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="py-8 text-center text-slate-400">
+                当前数据表暂无记录（共 0 行）
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -912,10 +1157,11 @@ export const SettingsPage: React.FC = () => {
               清空全部演示工单数据
             </div>
             <p className="text-slate-600 leading-relaxed">
-              清空当前全部 <strong>{state.workOrders.length}</strong> 条维修工单记录，保留三型柴油机三级设备树、标准故障库及人员名单。清空后数据看板 4 项 KPI 实时归零且刷新页面后保持清空状态。
+              清空当前全部 <strong>{state.workOrders.length}</strong> 条维修工单记录，保留当前 {state.engines.length} 台柴油机三级设备树、标准故障库及人员名单。清空后数据看板 4 项 KPI 实时归零且刷新页面后保持清空状态。
             </p>
             <button
               type="button"
+              data-testid="btn-clear-demo-orders"
               onClick={() => setConfirmAction('clear_orders')}
               className="px-4 py-2 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700"
             >
@@ -929,10 +1175,11 @@ export const SettingsPage: React.FC = () => {
               恢复出厂全量演示种子数据
             </div>
             <p className="text-slate-600 leading-relaxed">
-              一键重新载入标准三型主机（MAN B&amp;W 6G60ME-C9.2 / Wärtsilä 6L46F / MTU 20V 4000 M93L）、18个一级系统、36个二级部件、15项备件库存、108条标准故障库、15名运维人员与20条全流程演示工单，便于重复演示与回归验收。
+              一键重新载入标准 3 型主机（MAN B&amp;W 6G60ME-C9.2 / Wärtsilä 6L46F / MTU 20V 4000 M93L）、18个一级系统、36个二级部件、15项备件库存、108条标准故障库、15名运维人员与20条全流程演示工单，便于重复演示与回归验收。
             </p>
             <button
               type="button"
+              data-testid="btn-reset-seed-data"
               onClick={() => setConfirmAction('reset_seed')}
               className="px-4 py-2 rounded-lg bg-navy-800 text-white font-semibold hover:bg-navy-700"
             >
@@ -944,16 +1191,22 @@ export const SettingsPage: React.FC = () => {
 
       {/* 故障编辑弹窗 */}
       {editingFault && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full overflow-hidden">
-            <div className="px-5 py-3.5 bg-navy-900 text-white flex items-center justify-between">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="编辑故障字典"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full max-h-[90dvh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 bg-navy-900 text-white flex items-center justify-between shrink-0">
               <h3 className="text-sm font-semibold">
                 编辑故障字典：{editingFault.code}
               </h3>
               <button
                 type="button"
+                aria-label="关闭弹窗"
                 onClick={() => setEditingFault(null)}
-                className="text-slate-300 hover:text-white"
+                className="text-slate-300 hover:text-white p-1 rounded"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1055,7 +1308,12 @@ export const SettingsPage: React.FC = () => {
 
       {/* 高危操作二次确认弹窗 */}
       {confirmAction && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="高危操作二次确认"
+          className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4"
+        >
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 space-y-4">
             <div className="flex items-start gap-3">
               <AlertTriangle className="w-6 h-6 text-amber-500 shrink-0 mt-0.5" />
@@ -1068,7 +1326,7 @@ export const SettingsPage: React.FC = () => {
                 <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                   {confirmAction === 'clear_orders'
                     ? '该操作将清空全部工单记录并将看板 KPI 归零（建议操作前先创建本地快照）。基础设备台账与故障字典不受影响。'
-                    : '该操作将使用标准三型主机（MAN / Wärtsilä / MTU）、36个二级部件、15项备件库存、108条故障库、15名人员与20条全流程演示工单覆盖当前数据。'}
+                    : '该操作将使用标准 3 型主机（MAN / Wärtsilä / MTU）、36个二级部件、15项备件库存、108条故障库、15名人员与20条全流程演示工单覆盖当前数据。'}
                 </p>
               </div>
             </div>
@@ -1082,6 +1340,7 @@ export const SettingsPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                data-testid="btn-confirm-danger-action"
                 onClick={() => {
                   if (confirmAction === 'clear_orders') {
                     clearDemoWorkOrders();

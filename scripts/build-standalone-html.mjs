@@ -40,6 +40,7 @@ const result = await esbuild.build({
   },
   define: {
     'process.env.NODE_ENV': '"production"',
+    'import.meta.env': '{"DEV":false,"VITE_STATIC_DEMO":"true"}',
   },
   write: false,
 });
@@ -50,11 +51,18 @@ const jsContent = result.outputFiles[0].text.replace(
 );
 
 // 3. 输出至根目录 index.html：无论是 GitHub 下载 ZIP 直接双击，还是本地直接双击，均 100% 秒开
+const faviconSvgPath = path.join(ROOT, 'public', 'favicon.svg');
+const faviconHref = fs.existsSync(faviconSvgPath)
+  ? `data:image/svg+xml;base64,${fs.readFileSync(faviconSvgPath).toString('base64')}`
+  : '';
+
 const html = `<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c1b33" />
+    ${faviconHref ? `<link rel="icon" type="image/svg+xml" href="${faviconHref}" />` : ''}
     <title>船用柴油机维修工单管理系统（MD-WOMS v1.0）</title>
     <style>${cssContent}</style>
   </head>

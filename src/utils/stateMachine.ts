@@ -1,8 +1,10 @@
 import type {
+  EngineModel,
   FaultLevel,
   Personnel,
   SkillLevel,
   StatusLogEntry,
+  TrialThermalMetrics,
   WorkOrder,
   WorkOrderStatus,
 } from '../types';
@@ -14,6 +16,90 @@ export const WORK_ORDER_FLOW_STEPS: WorkOrderStatus[] = [
   '试车中',
   '已验收',
 ];
+
+export const STANDARD_LOTO_CHECKLIST: string[] = [
+  '盘车机已合上并完成挂牌上锁（LOTO）',
+  '起动空气主阀已关闭并彻底泄放残压',
+  '燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压',
+];
+
+/**
+ * 统一工单编号生成器（新建弹窗预览与落库 100% 一致：WO-YYYY-MMDD-NNN）
+ */
+export function generateNextWorkOrderNo(
+  existingOrders: WorkOrder[],
+  now: Date = new Date()
+): string {
+  const datePart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+  let maxSeq = 0;
+  for (const w of existingOrders) {
+    const match = w.orderNo.match(/-(\d{3,})$/);
+    if (match) {
+      const n = Number(match[1]);
+      if (!Number.isNaN(n) && n > maxSeq) maxSeq = n;
+    }
+  }
+  const nextSeq = String(Math.max(maxSeq, existingOrders.length) + 1).padStart(
+    3,
+    '0'
+  );
+  return `WO-${datePart}-${nextSeq}`;
+}
+
+/**
+ * 按整机型号与部件自动提供规范缸号 / 单元号选项
+ */
+export function getCylinderUnitOptions(
+  engine?: EngineModel,
+  systemName?: string,
+  componentName?: string
+): string[] {
+  if (componentName?.includes('增压器')) {
+    return ['T/C #1 增压器', 'T/C #2 增压器', '顺序增压切换阀组'];
+  }
+  if (componentName?.includes('空冷器') || componentName?.includes('中冷器')) {
+    return ['空冷器 #1', '空冷器 #2', '全机进气冷却单元'];
+  }
+  if (systemName === '润滑系统') {
+    return ['主滑油管系单元', '滑油泵组 #1', '双联滤器单元', '全机通用'];
+  }
+  if (engine && /20\s*缸|20V/i.test(`${engine.name} ${engine.cylinders}`)) {
+    const units: string[] = [];
+    for (let i = 1; i <= 10; i += 1) units.push(`A${i} 缸`);
+    for (let i = 1; i <= 10; i += 1) units.push(`B${i} 缸`);
+    units.push('全机通用');
+    return units;
+  }
+  return ['#1 缸', '#2 缸', '#3 缸', '#4 缸', '#5 缸', '#6 缸', '全机通用'];
+}
+
+/**
+ * 校验要求完成时间：格式合法且不可早于当前时间
+ */
+export function validatePlanCompleteTime(
+  timeStr: string,
+  now: Date = new Date()
+): { valid: boolean; reason?: string } {
+  const trimmed = timeStr.trim();
+  if (!trimmed) {
+    return { valid: false, reason: '请填写要求完成时间。' };
+  }
+  const normalized = trimmed.replace(/\//g, '-').replace(' ', 'T');
+  const parsed = new Date(normalized.length === 16 ? `${normalized}:00` : normalized);
+  if (Number.isNaN(parsed.getTime())) {
+    return {
+      valid: false,
+      reason: '要求完成时间格式无效，请使用 YYYY-MM-DD HH:mm 格式。',
+    };
+  }
+  if (parsed.getTime() < now.getTime() - 60 * 1000) {
+    return {
+      valid: false,
+      reason: '要求完成时间不可早于当前时间，请选择当前之后的有效时限。',
+    };
+  }
+  return { valid: true };
+}
 
 export const FAULT_LEVEL_WEIGHT: Record<FaultLevel, number> = {
   初级: 1,
@@ -93,6 +179,8 @@ export interface TransitionCheckResult {
     | 'ILLEGAL_JUMP'
     | 'MISSING_ASSIGNEE'
     | 'QUALIFICATION_MISMATCH'
+    | 'MISSING_LOTO_CHECK'
+    | 'SELF_ACCEPTANCE_FORBIDDEN'
     | 'MISSING_ROLLBACK_REASON'
     | 'INVALID_ACCEPTANCE_DATA';
 }
@@ -100,8 +188,12 @@ export interface TransitionCheckResult {
 export interface TransitionContext {
   operator: Personnel;
   assignee?: Personnel;
+  lotoChecklist?: string[];
+  requireLotoCheck?: boolean;
   repairRecord?: string;
   repairHours?: number;
+  trialMetrics?: TrialThermalMetrics;
+  acceptedBySignature?: string;
   satisfactionScore?: number;
   acceptanceComment?: string;
   rollbackReason?: string;
@@ -160,6 +252,23 @@ export function validateStatusTransition(
     }
   }
 
+  // 接单开工 LOTO 强制安全核查（已派单 -> 维修中）
+  if (
+    order.status === '已派单' &&
+    targetStatus === '维修中' &&
+    context?.requireLotoCheck
+  ) {
+    const checked = context.lotoChecklist || [];
+    if (checked.length < STANDARD_LOTO_CHECKLIST.length) {
+      return {
+        allowed: false,
+        errorCode: 'MISSING_LOTO_CHECK',
+        reason:
+          'ISM 安全规程拦截：开工前必须勾选完成全部 3 项挂牌上锁（LOTO）安全隔离确认！',
+      };
+    }
+  }
+
   // 试车不通过回退校验（试车中 -> 维修中）
   if (order.status === '试车中' && targetStatus === '维修中') {
     if (!context?.rollbackReason || context.rollbackReason.trim().length < 2) {
@@ -171,8 +280,19 @@ export function validateStatusTransition(
     }
   }
 
-  // 试车验收通过校验（试车中 -> 已验收）
+  // 试车验收通过校验（试车中 -> 已验收）：含职责分离防“自修自验”
   if (order.status === '试车中' && targetStatus === '已验收') {
+    if (
+      order.assigneeId &&
+      context?.operator?.id &&
+      order.assigneeId === context.operator.id
+    ) {
+      return {
+        allowed: false,
+        errorCode: 'SELF_ACCEPTANCE_FORBIDDEN',
+        reason: `职责分离拦截：承修人【${order.assigneeName || context.operator.name}】严禁自行验收本人承修的工单，必须由其他维修主管或轮机长审核签验！`,
+      };
+    }
     const hours = context?.repairHours ?? order.repairHours;
     const score = context?.satisfactionScore;
     if (hours === undefined || Number.isNaN(hours) || hours <= 0) {
@@ -238,9 +358,21 @@ export function applyStatusTransition(
       logComment ||
       `已按等级规则派发给【${context.assignee.name}（${context.assignee.skillLevel}）】。`;
   } else if (order.status === '已派单' && targetStatus === '维修中') {
-    actionLabel = '接单开工';
+    actionLabel =
+      context.lotoChecklist && context.lotoChecklist.length > 0
+        ? '接单开工（LOTO 已核验）'
+        : '接单开工';
     updated.startedAt = updated.startedAt || now;
-    logComment = logComment || '维修人员已接单并到达机舱现场开始排故作业。';
+    if (context.lotoChecklist && context.lotoChecklist.length > 0) {
+      updated.lotoChecklist = [...context.lotoChecklist];
+    }
+    const lotoNote =
+      context.lotoChecklist && context.lotoChecklist.length > 0
+        ? `已完成 ${context.lotoChecklist.length} 项 LOTO 挂牌隔离确认。`
+        : '';
+    logComment =
+      [lotoNote, logComment].filter(Boolean).join('') ||
+      '维修人员已接单并到达机舱现场开始排故作业。';
   } else if (order.status === '维修中' && targetStatus === '试车中') {
     actionLabel = '完工提请试车';
     updated.submittedForTestAt = now;
@@ -265,9 +397,39 @@ export function applyStatusTransition(
       (context.repairHours ?? order.repairHours ?? 1).toFixed(1)
     );
     updated.satisfactionScore = context.satisfactionScore;
+    if (context.trialMetrics) {
+      const cleaned: TrialThermalMetrics = {};
+      if (context.trialMetrics.exhaustTempC)
+        cleaned.exhaustTempC = context.trialMetrics.exhaustTempC;
+      if (context.trialMetrics.pmaxBar)
+        cleaned.pmaxBar = context.trialMetrics.pmaxBar;
+      if (context.trialMetrics.pcompBar)
+        cleaned.pcompBar = context.trialMetrics.pcompBar;
+      if (context.trialMetrics.scavengePressureBar)
+        cleaned.scavengePressureBar = context.trialMetrics.scavengePressureBar;
+      if (context.trialMetrics.lubeOilPressureBar)
+        cleaned.lubeOilPressureBar = context.trialMetrics.lubeOilPressureBar;
+      if (context.trialMetrics.lubeOilTempC)
+        cleaned.lubeOilTempC = context.trialMetrics.lubeOilTempC;
+      if (Object.keys(cleaned).length > 0) {
+        updated.trialMetrics = cleaned;
+      }
+    }
+    updated.acceptedBySignature =
+      context.acceptedBySignature?.trim() ||
+      `${context.operator.name} · ${context.operator.jobTitle}（${now} 电子签验）`;
     updated.acceptanceComment =
       context.acceptanceComment?.trim() || '试车各工况参数达标，准予验收闭环。';
-    logComment = `${updated.acceptanceComment}（实际耗时 ${updated.repairHours}h，满意度 ${updated.satisfactionScore} 分）`;
+    const metricParts: string[] = [];
+    if (updated.trialMetrics?.exhaustTempC)
+      metricParts.push(`排温 ${updated.trialMetrics.exhaustTempC}°C`);
+    if (updated.trialMetrics?.pmaxBar)
+      metricParts.push(`Pmax ${updated.trialMetrics.pmaxBar} bar`);
+    if (updated.trialMetrics?.pcompBar)
+      metricParts.push(`Pcomp ${updated.trialMetrics.pcompBar} bar`);
+    const metricsSummary =
+      metricParts.length > 0 ? `；实测热工参数：${metricParts.join(' / ')}` : '';
+    logComment = `${updated.acceptanceComment}（实际耗时 ${updated.repairHours}h，满意度 ${updated.satisfactionScore} 分${metricsSummary}；签验：${updated.acceptedBySignature}）`;
   }
 
   const logEntry: StatusLogEntry = {

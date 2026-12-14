@@ -13,6 +13,7 @@ import type {
   DbStatusInfo,
   EngineModel,
   EquipmentComponent,
+  EquipmentSystem,
   FaultDefinition,
   LocalSnapshotRecord,
   LoginAuditLog,
@@ -21,6 +22,7 @@ import type {
   Priority,
   SystemBackupPayload,
   ToastMessage,
+  TrialThermalMetrics,
   UserAccountMeta,
   WorkOrder,
   WorkOrderStatus,
@@ -28,6 +30,8 @@ import type {
 import {
   applyStatusTransition,
   formatTimestamp,
+  generateNextWorkOrderNo,
+  validatePlanCompleteTime,
   validateStatusTransition,
 } from '../utils/stateMachine';
 import {
@@ -71,12 +75,60 @@ export interface CreateWorkOrderInput {
   engineId: string;
   systemId: string;
   componentId: string;
+  cylinderUnit?: string;
+  engineRunningHours?: number;
   faultId: string;
   sparePartsHint?: string;
   faultDescription: string;
   priority: Priority;
   reportedBy: string;
   planCompleteTime: string;
+}
+
+export interface UpdateWorkOrderInput {
+  priority: Priority;
+  cylinderUnit?: string;
+  engineRunningHours?: number;
+  sparePartsHint: string;
+  faultDescription: string;
+  reportedBy: string;
+  planCompleteTime: string;
+}
+
+export interface AcceptWorkOrderExtra {
+  trialMetrics?: TrialThermalMetrics;
+  acceptedBySignature?: string;
+  consumedSpares?: Array<{ partCode: string; quantity: number }>;
+}
+
+const VALID_MENU_KEYS: MenuKey[] = [
+  'dashboard',
+  'workorders',
+  'equipment',
+  'faults',
+  'practice',
+  'data_io',
+  'settings',
+];
+
+function readMenuFromHash(): MenuKey {
+  if (typeof window === 'undefined') return 'dashboard';
+  const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim();
+  return VALID_MENU_KEYS.includes(raw as MenuKey)
+    ? (raw as MenuKey)
+    : 'dashboard';
+}
+
+function writeMenuToHash(menu: MenuKey) {
+  if (typeof window === 'undefined') return;
+  const target = `#/${menu}`;
+  if (window.location.hash !== target) {
+    try {
+      window.history.replaceState(null, '', target);
+    } catch {
+      window.location.hash = target;
+    }
+  }
 }
 
 export interface QuickCreateDraft {
@@ -137,10 +189,14 @@ interface AppContextValue {
   // F1 Equipment
   addEngine: (engine: Omit<EngineModel, 'id'>) => ActionResult<EngineModel>;
   updateEngine: (engine: EngineModel) => ActionResult;
+  deleteEngine: (engineId: string) => ActionResult;
+  addSystem: (sys: Omit<EquipmentSystem, 'id'>) => ActionResult<EquipmentSystem>;
+  deleteSystem: (systemId: string) => ActionResult;
   addComponent: (
     comp: Omit<EquipmentComponent, 'id'>
   ) => ActionResult<EquipmentComponent>;
   updateComponent: (comp: EquipmentComponent) => ActionResult;
+  deleteComponent: (componentId: string) => ActionResult;
 
   // F2 / F9 Fault dictionary
   addFault: (fault: Omit<FaultDefinition, 'id'>) => ActionResult<FaultDefinition>;
@@ -149,6 +205,11 @@ interface AppContextValue {
 
   // F3 / F4 / F5 Work orders
   createWorkOrder: (input: CreateWorkOrderInput) => ActionResult<WorkOrder>;
+  updateWorkOrder: (
+    orderId: string,
+    input: UpdateWorkOrderInput
+  ) => ActionResult<WorkOrder>;
+  deleteWorkOrder: (orderId: string) => ActionResult;
   dispatchWorkOrder: (
     orderId: string,
     assigneeId: string,
@@ -156,7 +217,8 @@ interface AppContextValue {
   ) => ActionResult<WorkOrder>;
   startRepairWorkOrder: (
     orderId: string,
-    comment?: string
+    comment?: string,
+    lotoChecklist?: string[]
   ) => ActionResult<WorkOrder>;
   submitWorkOrderForTest: (
     orderId: string,
@@ -167,7 +229,8 @@ interface AppContextValue {
     orderId: string,
     repairHours: number,
     satisfactionScore: number,
-    acceptanceComment: string
+    acceptanceComment: string,
+    extra?: AcceptWorkOrderExtra
   ) => ActionResult<WorkOrder>;
   rejectTestWorkOrder: (
     orderId: string,
@@ -251,7 +314,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const stateRef = useRef<AppDataState>(state);
   stateRef.current = state;
 
-  const [activeMenu, setActiveMenuRaw] = useState<MenuKey>('dashboard');
+  const [activeMenu, setActiveMenuRaw] = useState<MenuKey>(() =>
+    readMenuFromHash()
+  );
   const [workOrderStatusPreset, setWorkOrderStatusPreset] = useState<
     WorkOrderStatus | 'ALL'
   >('ALL');
@@ -682,9 +747,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
       setActiveMenuRaw(menu);
+      writeMenuToHash(menu);
     },
     [currentUser, pushToast]
   );
+
+  // URL Hash 路由双向同步（刷新页面或前进/后退保持当前模块，不丢失视图状态）
+  useEffect(() => {
+    if (!authSession) return;
+    if (canAccessMenu(currentUser, activeMenu)) {
+      writeMenuToHash(activeMenu);
+    } else {
+      setActiveMenuRaw('dashboard');
+      writeMenuToHash('dashboard');
+    }
+  }, [activeMenu, authSession, currentUser]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const target = readMenuFromHash();
+      if (canAccessMenu(currentUser, target)) {
+        setActiveMenuRaw(target);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [currentUser]);
 
   const switchUser = useCallback(
     (userId: string) => {
@@ -719,7 +807,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setQuickCreateDraft(null);
   }, []);
 
-  // ============ F1 设备管理 ============
+  // ============ F1 设备管理（含完整增删改与数值合法性校验） ============
   const addEngine = useCallback(
     (engine: Omit<EngineModel, 'id'>): ActionResult<EngineModel> => {
       if (!hasPermission(currentUser, 'manage_equipment')) {
@@ -727,19 +815,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         pushToast('error', '权限拦截', msg);
         return { ok: false, message: msg };
       }
+      if (!engine.name.trim()) {
+        const msg = '请填写整机名称/型号。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(engine.powerKw) || engine.powerKw <= 0) {
+        const msg = '额定功率必须为大于 0 的正数（kW）。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(engine.ratedRpm) || engine.ratedRpm <= 0) {
+        const msg = '额定转速必须为大于 0 的正数（rpm）。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(engine.runningHours) || engine.runningHours < 0) {
+        const msg = '累计运行小时数不可为负数。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
       const created: EngineModel = {
         ...engine,
-        id: `EQ-NEW-${String(state.engines.length + 1).padStart(3, '0')}`,
+        nextOverhaulHours:
+          engine.nextOverhaulHours && engine.nextOverhaulHours > engine.runningHours
+            ? engine.nextOverhaulHours
+            : Math.round(engine.runningHours + 1000),
+        id: `EQ-NEW-${Date.now().toString().slice(-4)}`,
       };
       setState((prev) => ({
         ...prev,
         engines: [...prev.engines, created],
         lastModifiedAt: formatTimestamp(),
       }));
-      pushToast('success', '整机台账新增成功', `${created.name} 已写入数据库`);
+      pushToast('success', '整机台账新增成功', `${created.name} 已写入台账，可继续为其配置一级系统与二级部件`);
       return { ok: true, message: '新增成功', data: created };
     },
-    [currentUser, state.engines.length, pushToast]
+    [currentUser, pushToast]
   );
 
   const updateEngine = useCallback(
@@ -747,6 +859,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!hasPermission(currentUser, 'manage_equipment')) {
         const msg = getPermissionDenyReason(currentUser, 'manage_equipment');
         pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(engine.powerKw) || engine.powerKw <= 0) {
+        const msg = '额定功率必须大于 0 kW。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(engine.ratedRpm) || engine.ratedRpm <= 0) {
+        const msg = '额定转速必须大于 0 rpm。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(engine.runningHours) || engine.runningHours < 0) {
+        const msg = '累计运行小时数不可为负数。';
+        pushToast('error', '参数校验拦截', msg);
         return { ok: false, message: msg };
       }
       setState((prev) => ({
@@ -760,11 +887,115 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [currentUser, pushToast]
   );
 
+  const deleteEngine = useCallback(
+    (engineId: string): ActionResult => {
+      if (!hasPermission(currentUser, 'manage_equipment')) {
+        const msg = getPermissionDenyReason(currentUser, 'manage_equipment');
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (state.workOrders.some((w) => w.engineId === engineId)) {
+        const msg = '该整机下仍有关联维修工单，请先作废或清理相关工单后再删除整机。';
+        pushToast('warning', '无法删除整机', msg);
+        return { ok: false, message: msg };
+      }
+      const target = state.engines.find((e) => e.id === engineId);
+      setState((prev) => ({
+        ...prev,
+        engines: prev.engines.filter((e) => e.id !== engineId),
+        systems: prev.systems.filter((s) => s.engineId !== engineId),
+        components: prev.components.filter((c) => c.engineId !== engineId),
+        faults: prev.faults.filter((f) => f.engineId !== engineId),
+        lastModifiedAt: formatTimestamp(),
+      }));
+      pushToast('success', '已删除整机台账', target?.name || engineId);
+      return { ok: true, message: '删除成功' };
+    },
+    [currentUser, state.workOrders, state.engines, pushToast]
+  );
+
+  const addSystem = useCallback(
+    (sys: Omit<EquipmentSystem, 'id'>): ActionResult<EquipmentSystem> => {
+      if (!hasPermission(currentUser, 'manage_equipment')) {
+        const msg = getPermissionDenyReason(currentUser, 'manage_equipment');
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!sys.name.trim()) {
+        const msg = '请填写一级系统名称。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(sys.inspectionCycleDays) || sys.inspectionCycleDays <= 0) {
+        const msg = '巡检周期必须为大于 0 的整数天。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      const created: EquipmentSystem = {
+        ...sys,
+        id: `SYS-NEW-${Date.now().toString().slice(-4)}`,
+      };
+      setState((prev) => ({
+        ...prev,
+        systems: [...prev.systems, created],
+        lastModifiedAt: formatTimestamp(),
+      }));
+      pushToast('success', '一级系统新增成功', `${created.name}（${created.code}）`);
+      return { ok: true, message: '新增成功', data: created };
+    },
+    [currentUser, pushToast]
+  );
+
+  const deleteSystem = useCallback(
+    (systemId: string): ActionResult => {
+      if (!hasPermission(currentUser, 'manage_equipment')) {
+        const msg = getPermissionDenyReason(currentUser, 'manage_equipment');
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (state.workOrders.some((w) => w.systemId === systemId)) {
+        const msg = '该一级系统下存在关联工单，禁止直接删除。';
+        pushToast('warning', '无法删除系统', msg);
+        return { ok: false, message: msg };
+      }
+      setState((prev) => ({
+        ...prev,
+        systems: prev.systems.filter((s) => s.id !== systemId),
+        components: prev.components.filter((c) => c.systemId !== systemId),
+        faults: prev.faults.filter((f) => f.systemId !== systemId),
+        lastModifiedAt: formatTimestamp(),
+      }));
+      pushToast('success', '已删除一级系统及其空子部件');
+      return { ok: true, message: '删除成功' };
+    },
+    [currentUser, state.workOrders, pushToast]
+  );
+
   const addComponent = useCallback(
     (comp: Omit<EquipmentComponent, 'id'>): ActionResult<EquipmentComponent> => {
       if (!hasPermission(currentUser, 'manage_equipment')) {
         const msg = getPermissionDenyReason(currentUser, 'manage_equipment');
         pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!comp.name.trim()) {
+        const msg = '请填写二级部件名称。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(comp.serviceLifeHours) || comp.serviceLifeHours <= 0) {
+        const msg = '部件设计寿命必须为大于 0 的小时数。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(comp.currentHours) || comp.currentHours < 0) {
+        const msg = '部件已运行小时数不可为负数。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (!Number.isFinite(comp.unitQuantity) || comp.unitQuantity < 1) {
+        const msg = '单机配装数量至少为 1。';
+        pushToast('error', '参数校验拦截', msg);
         return { ok: false, message: msg };
       }
       const created: EquipmentComponent = {
@@ -789,6 +1020,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         pushToast('error', '权限拦截', msg);
         return { ok: false, message: msg };
       }
+      if (!Number.isFinite(comp.serviceLifeHours) || comp.serviceLifeHours <= 0 || comp.currentHours < 0) {
+        const msg = '部件寿命需大于 0 且已运行小时不可为负。';
+        pushToast('error', '参数校验拦截', msg);
+        return { ok: false, message: msg };
+      }
       setState((prev) => ({
         ...prev,
         components: prev.components.map((c) => (c.id === comp.id ? comp : c)),
@@ -798,6 +1034,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       return { ok: true, message: '更新成功' };
     },
     [currentUser, pushToast]
+  );
+
+  const deleteComponent = useCallback(
+    (componentId: string): ActionResult => {
+      if (!hasPermission(currentUser, 'manage_equipment')) {
+        const msg = getPermissionDenyReason(currentUser, 'manage_equipment');
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      if (state.workOrders.some((w) => w.componentId === componentId)) {
+        const msg = '该部件已被工单引用，禁止直接删除。';
+        pushToast('warning', '无法删除部件', msg);
+        return { ok: false, message: msg };
+      }
+      setState((prev) => ({
+        ...prev,
+        components: prev.components.filter((c) => c.id !== componentId),
+        faults: prev.faults.filter((f) => f.componentId !== componentId),
+        lastModifiedAt: formatTimestamp(),
+      }));
+      pushToast('success', '已删除二级部件');
+      return { ok: true, message: '删除成功' };
+    },
+    [currentUser, state.workOrders, pushToast]
   );
 
   // ============ F2 / F9 故障字典管理 ============
@@ -893,11 +1153,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         };
       }
 
+      const timeCheck = validatePlanCompleteTime(input.planCompleteTime);
+      if (!timeCheck.valid) {
+        pushToast('error', '完成时限校验失败', timeCheck.reason);
+        return { ok: false, message: timeCheck.reason || '要求完成时间无效' };
+      }
+      if (
+        input.engineRunningHours !== undefined &&
+        (!Number.isFinite(input.engineRunningHours) || input.engineRunningHours < 0)
+      ) {
+        const msg = '主机运转小时数不可为负数。';
+        pushToast('error', '参数校验失败', msg);
+        return { ok: false, message: msg };
+      }
+
       const now = new Date();
-      const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-      const seq = String(state.workOrders.length + 27).padStart(3, '0');
       const timestamp = formatTimestamp(now);
-      const orderNo = `WO-${dateStr}-${seq}`;
+      const orderNo = generateNextWorkOrderNo(state.workOrders, now);
+      const targetEngine = state.engines.find((e) => e.id === input.engineId);
+      const recordedRh =
+        input.engineRunningHours !== undefined
+          ? input.engineRunningHours
+          : targetEngine?.runningHours;
 
       const newOrder: WorkOrder = {
         id: `WO-${Date.now()}`,
@@ -905,6 +1182,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         engineId: input.engineId,
         systemId: input.systemId,
         componentId: input.componentId,
+        ...(input.cylinderUnit?.trim()
+          ? { cylinderUnit: input.cylinderUnit.trim() }
+          : {}),
+        ...(recordedRh !== undefined ? { engineRunningHours: recordedRh } : {}),
         faultId: fault.id,
         faultLevel: fault.faultLevel,
         sparePartsHint:
@@ -928,13 +1209,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             operatorName: currentUser.name,
             operatorRole: currentUser.roleLabel,
             actionLabel: '创建维修工单',
-            comment: `新建【${fault.faultLevel}】故障工单，备件提示已自动关联，待派工。`,
+            comment: `新建【${fault.faultLevel}】故障工单${input.cylinderUnit ? `（位置：${input.cylinderUnit}）` : ''}，备件提示已自动关联，待派工。`,
           },
         ],
       };
 
       setState((prev) => ({
         ...prev,
+        engines:
+          recordedRh !== undefined
+            ? prev.engines.map((e) =>
+                e.id === input.engineId && recordedRh > e.runningHours
+                  ? { ...e, runningHours: recordedRh }
+                  : e
+              )
+            : prev.engines,
         workOrders: [newOrder, ...prev.workOrders],
         lastModifiedAt: timestamp,
       }));
@@ -945,7 +1234,102 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       return { ok: true, message: '创建成功', data: newOrder };
     },
-    [currentUser, state.faults, state.workOrders.length, pushToast]
+    [currentUser, state.faults, state.workOrders, state.engines, pushToast]
+  );
+
+  const updateWorkOrder = useCallback(
+    (orderId: string, input: UpdateWorkOrderInput): ActionResult<WorkOrder> => {
+      const order = state.workOrders.find((w) => w.id === orderId);
+      if (!order) return { ok: false, message: '未找到指定工单。' };
+      if (order.status === '已验收') {
+        const msg = '已验收终态工单禁止修改档案内容。';
+        pushToast('warning', '终态锁定', msg);
+        return { ok: false, message: msg };
+      }
+      const isCreator =
+        order.logs[0]?.operatorId === currentUser.id ||
+        order.reportedBy.includes(currentUser.name);
+      if (
+        currentUser.role === 'technician' &&
+        !(order.status === '待派单' && isCreator)
+      ) {
+        const msg = '仅管理员、维修主管或待派单状态的报修人本人可编辑工单信息。';
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      const timeCheck = validatePlanCompleteTime(input.planCompleteTime);
+      if (!timeCheck.valid) {
+        pushToast('error', '完成时限校验失败', timeCheck.reason);
+        return { ok: false, message: timeCheck.reason || '要求完成时间无效' };
+      }
+      const now = formatTimestamp();
+      const updated: WorkOrder = {
+        ...order,
+        priority: input.priority,
+        cylinderUnit: input.cylinderUnit?.trim() || order.cylinderUnit,
+        engineRunningHours:
+          input.engineRunningHours !== undefined && input.engineRunningHours >= 0
+            ? input.engineRunningHours
+            : order.engineRunningHours,
+        sparePartsHint: input.sparePartsHint.trim() || order.sparePartsHint,
+        faultDescription: input.faultDescription.trim() || order.faultDescription,
+        reportedBy: input.reportedBy.trim() || order.reportedBy,
+        planCompleteTime: input.planCompleteTime.trim(),
+        updatedAt: now,
+        logs: [
+          ...order.logs,
+          {
+            id: `LOG-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            timestamp: now,
+            fromStatus: order.status,
+            toStatus: order.status,
+            operatorId: currentUser.id,
+            operatorName: currentUser.name,
+            operatorRole: currentUser.roleLabel,
+            actionLabel: '编辑工单信息',
+            comment: `更新工单参数（优先级：${input.priority}，要求完成：${input.planCompleteTime.trim()}${input.cylinderUnit ? `，位置：${input.cylinderUnit}` : ''}）。`,
+          },
+        ],
+      };
+      setState((prev) => ({
+        ...prev,
+        workOrders: prev.workOrders.map((w) => (w.id === orderId ? updated : w)),
+        lastModifiedAt: now,
+      }));
+      pushToast('success', `工单已更新：${order.orderNo}`);
+      return { ok: true, message: '更新成功', data: updated };
+    },
+    [currentUser, state.workOrders, pushToast]
+  );
+
+  const deleteWorkOrder = useCallback(
+    (orderId: string): ActionResult => {
+      const order = state.workOrders.find((w) => w.id === orderId);
+      if (!order) return { ok: false, message: '未找到指定工单。' };
+      const isCreator =
+        order.logs[0]?.operatorId === currentUser.id ||
+        order.reportedBy.includes(currentUser.name);
+      const canVoid =
+        currentUser.role === 'admin' ||
+        (currentUser.role === 'supervisor' && order.status !== '已验收') ||
+        (order.status === '待派单' && isCreator);
+      if (!canVoid) {
+        const msg =
+          order.status === '已验收'
+            ? '已验收归档工单仅管理员可删除。'
+            : '权限不足：仅管理员、维修主管或待派单报修人可作废删除该工单。';
+        pushToast('error', '权限拦截', msg);
+        return { ok: false, message: msg };
+      }
+      setState((prev) => ({
+        ...prev,
+        workOrders: prev.workOrders.filter((w) => w.id !== orderId),
+        lastModifiedAt: formatTimestamp(),
+      }));
+      pushToast('warning', `工单已作废删除：${order.orderNo}`);
+      return { ok: true, message: '已删除' };
+    },
+    [currentUser, state.workOrders, pushToast]
   );
 
   const dispatchWorkOrder = useCallback(
@@ -991,7 +1375,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   const startRepairWorkOrder = useCallback(
-    (orderId: string, comment?: string): ActionResult<WorkOrder> => {
+    (
+      orderId: string,
+      comment?: string,
+      lotoChecklist?: string[]
+    ): ActionResult<WorkOrder> => {
       if (!hasPermission(currentUser, 'start_repair')) {
         const msg = getPermissionDenyReason(currentUser, 'start_repair');
         pushToast('error', '操作权限拦截', msg);
@@ -1013,6 +1401,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       const result = applyStatusTransition(order, '维修中', {
         operator: currentUser,
         comment,
+        lotoChecklist,
+        requireLotoCheck: lotoChecklist !== undefined,
       });
       if (!result.success) {
         pushToast('error', '状态机拦截', result.reason);
@@ -1029,7 +1419,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       pushToast(
         'success',
         `已接单开工：${order.orderNo}`,
-        '工单状态已流转：已派单 → 维修中'
+        '已完成 LOTO 安全隔离确认，状态流转：已派单 → 维修中'
       );
       return { ok: true, message: '开工成功', data: result.order };
     },
@@ -1092,7 +1482,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       orderId: string,
       repairHours: number,
       satisfactionScore: number,
-      acceptanceComment: string
+      acceptanceComment: string,
+      extra?: AcceptWorkOrderExtra
     ): ActionResult<WorkOrder> => {
       if (!hasPermission(currentUser, 'accept_workorder')) {
         const msg = getPermissionDenyReason(currentUser, 'accept_workorder');
@@ -1107,27 +1498,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         repairHours,
         satisfactionScore,
         acceptanceComment,
+        trialMetrics: extra?.trialMetrics,
+        acceptedBySignature: extra?.acceptedBySignature,
       });
       if (!result.success) {
         pushToast('error', '验收校验拦截', result.reason);
         return { ok: false, message: result.reason };
       }
 
+      // 备件库存联动扣减：优先按本次登记消耗，否则按工单关联备件自动扣减
+      const deductList =
+        extra?.consumedSpares && extra.consumedSpares.length > 0
+          ? extra.consumedSpares.filter((s) => s.quantity > 0)
+          : (order.spareParts || []).map((p) => ({
+              partCode: p.partCode,
+              quantity: p.quantity || 1,
+            }));
+
+      const deductedSummary: string[] = [];
+      const nextSpareCatalog = state.spareCatalog.map((cat) => {
+        const hit = deductList.find((d) => d.partCode === cat.partCode);
+        if (!hit || hit.quantity <= 0) return cat;
+        const nextQty = Math.max(0, cat.stockQuantity - hit.quantity);
+        deductedSummary.push(`${cat.partCode}(-${hit.quantity}→余${nextQty})`);
+        return { ...cat, stockQuantity: nextQty };
+      });
+
+      const finalOrder =
+        deductedSummary.length > 0
+          ? {
+              ...result.order,
+              logs: result.order.logs.map((l, idx) =>
+                idx === result.order.logs.length - 1
+                  ? {
+                      ...l,
+                      comment: `${l.comment}｜已联动扣减备件库存：${deductedSummary.join('、')}`,
+                    }
+                  : l
+              ),
+            }
+          : result.order;
+
       setState((prev) => ({
         ...prev,
+        spareCatalog: nextSpareCatalog,
         workOrders: prev.workOrders.map((w) =>
-          w.id === orderId ? result.order : w
+          w.id === orderId ? finalOrder : w
         ),
         lastModifiedAt: formatTimestamp(),
       }));
       pushToast(
         'success',
         `工单验收通过：${order.orderNo}`,
-        `实际耗时 ${repairHours}h｜满意度 ${satisfactionScore} 分｜看板 KPI 已同步刷新`
+        `耗时 ${repairHours}h｜满意度 ${satisfactionScore} 分${deductedSummary.length > 0 ? `｜已扣减备件 ${deductedSummary.join('、')}` : ''}`
       );
-      return { ok: true, message: '验收通过', data: result.order };
+      return { ok: true, message: '验收通过', data: finalOrder };
     },
-    [currentUser, state.workOrders, pushToast]
+    [currentUser, state.workOrders, state.spareCatalog, pushToast]
   );
 
   const rejectTestWorkOrder = useCallback(
@@ -1479,12 +1906,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     switchUser,
     addEngine,
     updateEngine,
+    deleteEngine,
+    addSystem,
+    deleteSystem,
     addComponent,
     updateComponent,
+    deleteComponent,
     addFault,
     updateFault,
     deleteFault,
     createWorkOrder,
+    updateWorkOrder,
+    deleteWorkOrder,
     dispatchWorkOrder,
     startRepairWorkOrder,
     submitWorkOrderForTest,

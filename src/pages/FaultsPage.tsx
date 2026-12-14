@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpenCheck,
@@ -72,10 +72,12 @@ export const FaultsPage: React.FC = () => {
     setCascadeFaultId('');
   };
 
-  // ============ 故障库台账筛选 ============
+  // ============ 故障库台账筛选与分页 ============
   const [filterEngineId, setFilterEngineId] = useState('ALL');
   const [filterLevel, setFilterLevel] = useState<'ALL' | FaultLevel>('ALL');
   const [keyword, setKeyword] = useState('');
+  const [faultPage, setFaultPage] = useState(1);
+  const [faultPageSize, setFaultPageSize] = useState(15);
 
   const filteredFaults = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
@@ -98,8 +100,31 @@ export const FaultsPage: React.FC = () => {
     });
   }, [state.faults, state.components, state.systems, filterEngineId, filterLevel, keyword]);
 
+  const totalFaultPages = Math.max(
+    1,
+    Math.ceil(filteredFaults.length / faultPageSize)
+  );
+  const safeFaultPage = Math.min(faultPage, totalFaultPages);
+  const paginatedFaults = useMemo(() => {
+    const start = (safeFaultPage - 1) * faultPageSize;
+    return filteredFaults.slice(start, start + faultPageSize);
+  }, [filteredFaults, safeFaultPage, faultPageSize]);
+
+  useEffect(() => {
+    setFaultPage(1);
+  }, [filterEngineId, filterLevel, keyword, faultPageSize]);
+
   // ============ 新增标准故障弹窗 ============
   const [showAddModal, setShowAddModal] = useState(false);
+
+  useEffect(() => {
+    if (!showAddModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAddModal(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAddModal]);
   const [newForm, setNewForm] = useState({
     code: '',
     engineId: state.engines[0]?.id || '',
@@ -640,7 +665,7 @@ export const FaultsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredFaults.map((flt) => {
+              {paginatedFaults.map((flt) => {
                 const eng =
                   state.engines
                     .find((e) => e.id === flt.engineId)
@@ -722,18 +747,83 @@ export const FaultsPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {/* 故障库分页栏 */}
+        {filteredFaults.length > 0 && (
+          <div
+            data-testid="faults-pagination"
+            className="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"
+          >
+            <div>
+              显示第{' '}
+              <strong className="text-slate-800">
+                {(safeFaultPage - 1) * faultPageSize + 1}
+              </strong>
+              –
+              <strong className="text-slate-800">
+                {Math.min(
+                  safeFaultPage * faultPageSize,
+                  filteredFaults.length
+                )}
+              </strong>{' '}
+              条，共 <strong className="text-slate-800">{filteredFaults.length}</strong> 条故障条目
+            </div>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="每页故障条数"
+                value={faultPageSize}
+                onChange={(e) => setFaultPageSize(Number(e.target.value))}
+                className="px-2 py-1 border border-slate-200 rounded bg-white text-xs"
+              >
+                <option value={10}>10 条/页</option>
+                <option value={15}>15 条/页</option>
+                <option value={30}>30 条/页</option>
+                <option value={50}>50 条/页</option>
+              </select>
+              <button
+                type="button"
+                disabled={safeFaultPage <= 1}
+                onClick={() => setFaultPage((p) => Math.max(1, p - 1))}
+                className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                上一页
+              </button>
+              <span className="font-mono">
+                {safeFaultPage} / {totalFaultPages}
+              </span>
+              <button
+                type="button"
+                disabled={safeFaultPage >= totalFaultPages}
+                onClick={() =>
+                  setFaultPage((p) => Math.min(totalFaultPages, p + 1))
+                }
+                className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                下一页
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 新增故障字典弹窗 */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-navy-900 text-white">
-              <h3 className="text-sm font-semibold">新增标准故障字典条目</h3>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-fault-modal-title"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4"
+        >
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90dvh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-navy-900 text-white shrink-0">
+              <h3 id="add-fault-modal-title" className="text-sm font-semibold">
+                新增标准故障字典条目
+              </h3>
               <button
                 type="button"
+                aria-label="关闭弹窗"
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-300 hover:text-white"
+                className="text-slate-300 hover:text-white p-1 rounded"
               >
                 <X className="w-4 h-4" />
               </button>

@@ -33,10 +33,11 @@ export const SEED_ENGINES: EngineModel[] = [
     "manufacturer": "MAN Energy Solutions",
     "commissionDate": "2021-09-15",
     "runningHours": 18620,
+    "nextOverhaulHours": 18800,
     "lastOverhaulDate": "2026-03-10",
     "nextMaintenanceDate": "2027-01-15",
     "status": "维护中",
-    "description": "MAN Energy Solutions 低速二冲程电控共轨主柴油机，采用超长冲程与 ME-C 液压排气阀驱动技术，状态重点关注。"
+    "description": "MAN Energy Solutions 低速二冲程电控共轨主柴油机，采用超长冲程与 ME-C 液压排气阀驱动技术，距下次吊缸大修剩余不足 200 小时，需重点关注。"
   },
   {
     "id": "EQ-W46-002",
@@ -53,6 +54,7 @@ export const SEED_ENGINES: EngineModel[] = [
     "manufacturer": "Wärtsilä",
     "commissionDate": "2022-06-20",
     "runningHours": 12480,
+    "nextOverhaulHours": 13000,
     "lastOverhaulDate": "2026-05-18",
     "nextMaintenanceDate": "2027-02-20",
     "status": "运行中",
@@ -73,10 +75,11 @@ export const SEED_ENGINES: EngineModel[] = [
     "manufacturer": "MTU Friedrichshafen",
     "commissionDate": "2024-03-10",
     "runningHours": 6940,
+    "nextOverhaulHours": 7100,
     "lastOverhaulDate": "2026-08-12",
     "nextMaintenanceDate": "2027-03-10",
     "status": "运行中",
-    "description": "MTU 4000 系列高速大功率船用推进主机，配置 >2000 bar 高压共轨喷射与两级顺序涡轮增压系统。"
+    "description": "MTU 4000 系列高速大功率船用推进主机，配置 >2000 bar 高压共轨喷射与两级顺序涡轮增压系统，距 7100h 预防性维保剩余 160 小时。"
   }
 ];
 
@@ -1008,10 +1011,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-01",
-    "faultName": "气缸盖密封渗漏",
+    "faultName": "气缸盖密封垫微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸盖出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸盖：缸盖与缸套结合面局部密封微渗或示功阀座轻微漏气，需紧固或换垫。",
+    "possibleCauses": "密封铜垫老化压溃或缸盖螺栓预紧力不均。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1031,10 +1034,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-01",
-    "faultName": "气缸盖磨损/性能下降",
+    "faultName": "气缸盖冷却水腔结垢与热负荷偏高",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸盖运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸盖：单缸冷却水出口温差偏大，缸盖火力面热负荷升高。",
+    "possibleCauses": "淡水冷却水腔水垢沉积或节流孔轻微堵塞。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -1054,10 +1057,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-01",
-    "faultName": "气缸盖卡滞/失效",
+    "faultName": "气缸盖火力面裂纹或冷却水串漏",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸盖发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸盖：排气持续冒白烟、膨胀水箱液位下降或水压试验保压失败，存在停机风险。",
+    "possibleCauses": "长期交变热疲劳、缺水过热或急冷热冲击导致火力面裂纹。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1085,10 +1088,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-02",
-    "faultName": "气缸套密封渗漏",
+    "faultName": "气缸套水封橡胶圈微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸套出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸套：气缸套下部检漏孔出现微量冷却水滴渗。",
+    "possibleCauses": "O型水封橡胶圈老化硬化或装配压缩量不足。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1108,16 +1111,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-02",
-    "faultName": "气缸套磨损/性能下降",
+    "faultName": "气缸套异常磨损与水侧穴蚀",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸套运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸套：吊缸测量缸径椭圆度/圆柱度逼近极限，水侧可见点状穴蚀坑。",
+    "possibleCauses": "高硫油低温酸腐蚀、冷却水缓蚀剂不足或配缸间隙偏大。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "气缸套组件",
+        "partName": "气缸套维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -1139,10 +1142,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-02",
-    "faultName": "气缸套卡滞/失效",
+    "faultName": "气缸套拉缸擦伤或纵向裂纹",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸套发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 气缸套：曲轴箱油雾浓度报警、扫气箱高温冒烟，镜检可见严重纵向拉伤或裂纹。",
+    "possibleCauses": "气缸注油中断、冷却失效或断环顶死引起油膜破裂金属熔着。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1170,10 +1173,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-02",
     "componentId": "CP-G60-03",
-    "faultName": "活塞组件密封渗漏",
+    "faultName": "活塞环轻微窜气渗油",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 活塞组件出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 活塞组件：扫气箱残油增多、单缸压缩压力 Pc 轻度偏低。",
+    "possibleCauses": "活塞环积碳轻度粘滞或刮油环张力衰减。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1193,10 +1196,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-02",
     "componentId": "CP-G60-03",
-    "faultName": "活塞组件磨损/性能下降",
+    "faultName": "活塞环磨损超限与积碳胶结",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 活塞组件运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 活塞组件：扫气口检查发现活塞环槽积碳胶结、端隙/天地间隙超标。",
+    "possibleCauses": "低负荷燃烧不良结焦或气缸油注油率失调。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -1216,10 +1219,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-02",
     "componentId": "CP-G60-03",
-    "faultName": "活塞组件卡滞/失效",
+    "faultName": "活塞顶烧蚀或活塞环折断拉缸",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 活塞组件发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 活塞组件：单缸爆压骤降、曲轴箱窜气剧增伴异响，须立即吊缸大修。",
+    "possibleCauses": "喷油器严重滴油局部过热烧蚀或冷态端隙过小热膨胀断环。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1247,10 +1250,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-02",
     "componentId": "CP-G60-04",
-    "faultName": "主轴承密封渗漏",
+    "faultName": "主轴承回油温升与间隙偏大",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 主轴承出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 主轴承：个别主轴承测温点缓慢上升，主滑油压略降。",
+    "possibleCauses": "滑油冷却不足或局部润滑分配不均。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1270,10 +1273,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-02",
     "componentId": "CP-G60-04",
-    "faultName": "主轴承磨损/性能下降",
+    "faultName": "主轴瓦磨损不均与曲轴臂距差超限",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 主轴承运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 主轴承：臂距仪实测垂直方向臂距差超标，反映主轴承存在不均匀下沉。",
+    "possibleCauses": "长期轴承偏磨或机座基础螺栓松动变形。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -1293,10 +1296,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-02",
     "componentId": "CP-G60-04",
-    "faultName": "主轴承卡滞/失效",
+    "faultName": "主轴承烧瓦或曲轴轴颈拉伤",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 主轴承发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 主轴承：油雾报警联动降速、曲轴箱沉闷敲击声，存在曲轴抱死断裂风险。",
+    "possibleCauses": "润滑油膜彻底破坏、滑油杂质拉伤或严重超载。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1324,10 +1327,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-03",
     "componentId": "CP-G60-05",
-    "faultName": "排气阀密封渗漏",
+    "faultName": "排气阀密封面轻微漏气",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 排气阀出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 排气阀：单缸排温偏高 15~25°C，示功图膨胀段轻微下垂。",
+    "possibleCauses": "密封锥面轻度积碳或液压驱动行程微偏。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1347,10 +1350,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-03",
     "componentId": "CP-G60-05",
-    "faultName": "排气阀磨损/性能下降",
+    "faultName": "排气阀锥面烧蚀与排温异常偏高",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 排气阀运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 排气阀：单缸排温持续高报、燃烧效率下降，需拆阀研磨或换阀座。",
+    "possibleCauses": "重油钒钠高温腐蚀烧穿密封锥面或阀转子停转。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -1370,10 +1373,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-03",
     "componentId": "CP-G60-05",
-    "faultName": "排气阀卡滞/失效",
+    "faultName": "排气阀卡滞不落座或空气弹簧失效",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 排气阀发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 排气阀：单缸严重失压报警、排气倒灌，须高级工程师紧急解体更换。",
+    "possibleCauses": "空气弹簧漏气失压、阀杆结焦卡死或液压驱动失效。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1401,10 +1404,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-03",
     "componentId": "CP-G60-06",
-    "faultName": "液压驱动单元密封渗漏",
+    "faultName": "液压驱动单元接头微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 液压驱动单元出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 液压驱动单元：伺服油高压接头或回油端盖轻微渗油。",
+    "possibleCauses": "O型密封圈老化或管接头紧固扭矩衰减。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1424,16 +1427,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-03",
     "componentId": "CP-G60-06",
-    "faultName": "液压驱动单元磨损/性能下降",
+    "faultName": "液压驱动比例阀响应迟滞",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 液压驱动单元运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 液压驱动单元：CCU 报伺服油压波动或排气阀/喷油正时响应滞后。",
+    "possibleCauses": "伺服油清洁度下降导致比例阀芯轻微卡阻磨损。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "液压驱动单元组件",
+        "partName": "液压驱动单元维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -1455,16 +1458,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-03",
     "componentId": "CP-G60-06",
-    "faultName": "液压驱动单元卡滞/失效",
+    "faultName": "液压伺服驱动单元失压或卡滞失效",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 液压驱动单元发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 液压驱动单元：单缸液压驱动报错停缸或伺服油母管失压降负荷。",
+    "possibleCauses": "ELFI/FIVA 阀芯咬死、电磁线圈烧毁或蓄能器皮囊破裂。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "液压驱动单元总成",
+        "partName": "液压驱动总成",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -1486,10 +1489,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-04",
     "componentId": "CP-G60-07",
-    "faultName": "喷油器密封渗漏",
+    "faultName": "喷油器密封垫微渗或轻微滴油",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 喷油器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 喷油器：喷油器座回油增多或排气略带黑烟，需校验启阀压力。",
+    "possibleCauses": "密封铜垫老化或针阀体密封锥面轻度磨损。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1509,10 +1512,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-04",
     "componentId": "CP-G60-07",
-    "faultName": "喷油器磨损/性能下降",
+    "faultName": "喷油器喷孔结碳与雾化不良",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 喷油器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 喷油器：单缸排温升高、冒黑烟、燃油耗率上升，试验台雾化呈偏斜油束。",
+    "possibleCauses": "重油预热温度不当结碳或弹簧疲劳致启阀压力下降。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -1532,10 +1535,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-04",
     "componentId": "CP-G60-07",
-    "faultName": "喷油器卡滞/失效",
+    "faultName": "喷油器针阀卡滞或限流阀截断失效",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 喷油器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 喷油器：单缸剧烈敲缸/爆压异常或限流阀触发单缸断油失火。",
+    "possibleCauses": "燃油含水/颗粒拉伤精密偶件导致针阀咬死或电磁阀失效。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1563,10 +1566,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-04",
     "componentId": "CP-G60-08",
-    "faultName": "高压油泵密封渗漏",
+    "faultName": "高压油泵低压端接头微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 高压油泵出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 高压油泵：高压共轨供油泵低压进回油口轻微渗油。",
+    "possibleCauses": "密封垫圈老化或卡箍松动。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1586,16 +1589,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-04",
     "componentId": "CP-G60-08",
-    "faultName": "高压油泵磨损/性能下降",
+    "faultName": "高压油泵泵效衰减轨压波动",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 高压油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 高压油泵：高负荷下实际共轨压力低于目标设定曲线，ECU 报轨压偏差。",
+    "possibleCauses": "高压柱塞偶件磨损或比例调压阀（PRV）内漏。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "高压油泵组件",
+        "partName": "高压油泵维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -1617,10 +1620,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-04",
     "componentId": "CP-G60-08",
-    "faultName": "高压油泵卡滞/失效",
+    "faultName": "高压油泵失压或内部精密副抱死",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 高压油泵发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 高压油泵：起动轨压无法建立导致无法着车或运行中轨压骤降停机。",
+    "possibleCauses": "预润滑不足干磨损伤、燃油含水锈蚀或驱动联轴节损坏。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1648,10 +1651,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-05",
     "componentId": "CP-G60-09",
-    "faultName": "机油泵密封渗漏",
+    "faultName": "机油泵轴封渗油与调压微偏",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油泵出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油泵：泵体机械密封处轻微渗油，滑油出口压略有波动。",
+    "possibleCauses": "机械密封动静环磨损或安全调压阀弹簧疲劳。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1671,16 +1674,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-05",
     "componentId": "CP-G60-09",
-    "faultName": "机油泵磨损/性能下降",
+    "faultName": "机油泵齿轮磨损泵效下降",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油泵：热机工况下主滑油压力偏低，需频繁调高调压阀。",
+    "possibleCauses": "齿轮/转子端面与泵壳磨损间隙增大导致内泄加剧。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "机油泵组件",
+        "partName": "机油泵维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -1702,10 +1705,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-05",
     "componentId": "CP-G60-09",
-    "faultName": "机油泵卡滞/失效",
+    "faultName": "机油泵失压或传动失效",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油泵发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油泵：主滑油低压报警触发主机自动降速/紧急停车，须切换备用电动泵抢修。",
+    "possibleCauses": "传动花键/齿轮断裂、泵轴咬死或吸入滤网彻底堵塞。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1733,10 +1736,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-05",
     "componentId": "CP-G60-10",
-    "faultName": "机油滤器密封渗漏",
+    "faultName": "机油滤器压差偏高与端盖微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油滤器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油滤器：双联滤器压差指示接近报警值，顶盖密封圈微渗。",
+    "possibleCauses": "滤芯拦截油泥增多或顶盖 O 型圈压扁。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1756,10 +1759,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-05",
     "componentId": "CP-G60-10",
-    "faultName": "机油滤器磨损/性能下降",
+    "faultName": "双联机油滤器脏堵旁通开启",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油滤器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油滤器：滤器压差高报、自动反冲洗频繁动作，滑油洁净度下降。",
+    "possibleCauses": "滑油劣化油泥积聚或反冲洗驱动机构动作迟缓。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -1779,10 +1782,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-05",
     "componentId": "CP-G60-10",
-    "faultName": "机油滤器卡滞/失效",
+    "faultName": "机油滤器滤网破损导致油道污染",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油滤器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 机油滤器：拆检发现滤芯破损变形且下游检测出金属颗粒，须彻底清油换芯。",
+    "possibleCauses": "长期高压差冲击击穿滤网或劣质滤芯骨架坍塌。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1810,10 +1813,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-06",
     "componentId": "CP-G60-11",
-    "faultName": "涡轮增压器密封渗漏",
+    "faultName": "涡轮增压器进气滤网脏堵压降",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 涡轮增压器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 涡轮增压器：压气机进口真空度偏大、扫气压力小幅下降。",
+    "possibleCauses": "机舱油雾灰尘附着消音滤网。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1833,16 +1836,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-06",
     "componentId": "CP-G60-11",
-    "faultName": "涡轮增压器磨损/性能下降",
+    "faultName": "涡轮叶轮积垢与增压效率下降",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 涡轮增压器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 涡轮增压器：相同负荷下增压器转速偏低、全机排温普遍上升 15~25°C。",
+    "possibleCauses": "压气机油垢或涡轮喷嘴环重油硫酸盐结垢。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "涡轮增压器组件",
+        "partName": "涡轮增压器维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -1864,10 +1867,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-06",
     "componentId": "CP-G60-11",
-    "faultName": "涡轮增压器卡滞/失效",
+    "faultName": "涡轮增压器剧烈喘振或转子轴承卡滞",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 涡轮增压器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 涡轮增压器：增压器发出剧烈“呼哧”喘振异响与高频振动，扫气压剧烈波动。",
+    "possibleCauses": "流道严重堵塞、喷嘴环异物击伤或转子止推/径向轴承烧损。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1895,10 +1898,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-06",
     "componentId": "CP-G60-12",
-    "faultName": "空冷器密封渗漏",
+    "faultName": "空冷器端盖密封垫渗水",
     "faultLevel": "初级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 空冷器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 空冷器：空冷器海水/淡水端盖结合面局部滴渗，疏水口偶见潮湿。",
+    "possibleCauses": "橡胶密封垫老化或端盖螺栓受力不均。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -1918,16 +1921,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-06",
     "componentId": "CP-G60-12",
-    "faultName": "空冷器磨损/性能下降",
+    "faultName": "空冷器空气侧脏堵压差升高",
     "faultLevel": "中级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 空冷器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 空冷器：空气侧压差超标、扫气温度升高 8~12°C，主机油耗上升。",
+    "possibleCauses": "压气机带油与灰尘在散热翅片表面结垢堵塞。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "空冷器组件",
+        "partName": "空冷器维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -1949,10 +1952,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-06",
     "componentId": "CP-G60-12",
-    "faultName": "空冷器卡滞/失效",
+    "faultName": "空冷器换热管束穿孔串水失效",
     "faultLevel": "高级",
-    "symptomSummary": "MAN B&W 6G60ME-C9.2 空冷器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MAN B&W 6G60ME-C9.2 空冷器：扫气箱疏水口持续大量排水、燃烧室进水风险剧增，须停机封堵或换芯。",
+    "possibleCauses": "海水腐蚀、电化学点蚀或振动磨穿冷却管束。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -1980,10 +1983,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-01",
     "componentId": "CP-W46-01",
-    "faultName": "气缸盖密封渗漏",
+    "faultName": "气缸盖密封垫微渗",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 气缸盖出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 气缸盖：缸盖与缸套结合面局部密封微渗或示功阀座轻微漏气，需紧固或换垫。",
+    "possibleCauses": "密封铜垫老化压溃或缸盖螺栓预紧力不均。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2003,16 +2006,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-01",
     "componentId": "CP-W46-01",
-    "faultName": "气缸盖磨损/性能下降",
+    "faultName": "气缸盖冷却水腔结垢与热负荷偏高",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 气缸盖运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 气缸盖：单缸冷却水出口温差偏大，缸盖火力面热负荷升高。",
+    "possibleCauses": "淡水冷却水腔水垢沉积或节流孔轻微堵塞。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-WÄR-ASM",
-        "partName": "气缸盖组件",
+        "partName": "气缸盖维修组件",
         "spec": "Wärtsilä 6L46F 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -2034,10 +2037,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-01",
     "componentId": "CP-W46-01",
-    "faultName": "气缸盖卡滞/失效",
+    "faultName": "气缸盖火力面裂纹或冷却水串漏",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 气缸盖发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 气缸盖：排气持续冒白烟、膨胀水箱液位下降或水压试验保压失败，存在停机风险。",
+    "possibleCauses": "长期交变热疲劳、缺水过热或急冷热冲击导致火力面裂纹。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2065,10 +2068,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-01",
     "componentId": "CP-W46-02",
-    "faultName": "气缸套密封渗漏",
+    "faultName": "气缸套水封橡胶圈微渗",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 气缸套出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 气缸套：气缸套下部检漏孔出现微量冷却水滴渗。",
+    "possibleCauses": "O型水封橡胶圈老化硬化或装配压缩量不足。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2088,10 +2091,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-01",
     "componentId": "CP-W46-02",
-    "faultName": "气缸套磨损/性能下降",
+    "faultName": "气缸套异常磨损与水侧穴蚀",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 气缸套运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 气缸套：吊缸测量缸径椭圆度/圆柱度逼近极限，水侧可见点状穴蚀坑。",
+    "possibleCauses": "高硫油低温酸腐蚀、冷却水缓蚀剂不足或配缸间隙偏大。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -2111,10 +2114,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-01",
     "componentId": "CP-W46-02",
-    "faultName": "气缸套卡滞/失效",
+    "faultName": "气缸套拉缸擦伤或纵向裂纹",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 气缸套发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 气缸套：曲轴箱油雾浓度报警、扫气箱高温冒烟，镜检可见严重纵向拉伤或裂纹。",
+    "possibleCauses": "气缸注油中断、冷却失效或断环顶死引起油膜破裂金属熔着。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2142,10 +2145,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-02",
     "componentId": "CP-W46-03",
-    "faultName": "活塞组件密封渗漏",
+    "faultName": "活塞环轻微窜气渗油",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 活塞组件出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 活塞组件：扫气箱残油增多、单缸压缩压力 Pc 轻度偏低。",
+    "possibleCauses": "活塞环积碳轻度粘滞或刮油环张力衰减。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2165,16 +2168,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-02",
     "componentId": "CP-W46-03",
-    "faultName": "活塞组件磨损/性能下降",
+    "faultName": "活塞环磨损超限与积碳胶结",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 活塞组件运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 活塞组件：扫气口检查发现活塞环槽积碳胶结、端隙/天地间隙超标。",
+    "possibleCauses": "低负荷燃烧不良结焦或气缸油注油率失调。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-WÄR-ASM",
-        "partName": "活塞组件组件",
+        "partName": "活塞维修包",
         "spec": "Wärtsilä 6L46F 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -2196,16 +2199,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-02",
     "componentId": "CP-W46-03",
-    "faultName": "活塞组件卡滞/失效",
+    "faultName": "活塞顶烧蚀或活塞环折断拉缸",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 活塞组件发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 活塞组件：单缸爆压骤降、曲轴箱窜气剧增伴异响，须立即吊缸大修。",
+    "possibleCauses": "喷油器严重滴油局部过热烧蚀或冷态端隙过小热膨胀断环。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
       {
         "partCode": "SP-WÄR-ASM",
-        "partName": "活塞组件总成",
+        "partName": "活塞总成",
         "spec": "Wärtsilä 6L46F 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -2227,10 +2230,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-02",
     "componentId": "CP-W46-04",
-    "faultName": "连杆轴承密封渗漏",
+    "faultName": "连杆轴承油温偏高与微弱异响",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 连杆轴承出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 连杆轴承：单缸曲柄销回油温度较均温偏高 4~6°C，曲轴箱听诊轻微杂音。",
+    "possibleCauses": "滑油黏度偏低或油道局部轻微杂质。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2250,10 +2253,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-02",
     "componentId": "CP-W46-04",
-    "faultName": "连杆轴承磨损/性能下降",
+    "faultName": "连杆轴瓦磨损间隙超标",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 连杆轴承运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 连杆轴承：压铅/塞尺实测连杆大端径向间隙超限，滑油压力小幅回落。",
+    "possibleCauses": "长期高负荷交变冲击导致巴氏合金层疲劳剥落。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -2273,10 +2276,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-02",
     "componentId": "CP-W46-04",
-    "faultName": "连杆轴承卡滞/失效",
+    "faultName": "连杆轴承烧瓦或抱轴风险",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 连杆轴承发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 连杆轴承：曲轴箱 OMD 油雾报警、滤器检出合金碎屑、金属焦糊味，须立即停机。",
+    "possibleCauses": "滑油失压中断、油质乳化进水或轴瓦过盈量不足走外圆。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2304,10 +2307,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-03",
     "componentId": "CP-W46-05",
-    "faultName": "进气阀密封渗漏",
+    "faultName": "进气阀间隙偏移与轻微漏气",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 进气阀出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 进气阀：配气机构轻微敲击声，进气阀冷态间隙偏离说明书标准。",
+    "possibleCauses": "摇臂调节螺钉松动或气阀锥面轻度磨损。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2327,10 +2330,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-03",
     "componentId": "CP-W46-05",
-    "faultName": "进气阀磨损/性能下降",
+    "faultName": "进气阀密封锥面磨损积碳",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 进气阀运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 进气阀：进气支管反窜温升，单缸压缩压力 Pc 偏低。",
+    "possibleCauses": "进气含油雾积碳垫伤密封带或旋转器失效。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -2350,10 +2353,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-03",
     "componentId": "CP-W46-05",
-    "faultName": "进气阀卡滞/失效",
+    "faultName": "进气阀卡滞或阀杆断裂",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 进气阀发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 进气阀：单缸不发火伴剧烈金属撞击声，存在气阀落缸打坏活塞顶风险。",
+    "possibleCauses": "阀导套磨损咬死、弹簧折断或热疲劳断裂。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2381,10 +2384,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-03",
     "componentId": "CP-W46-06",
-    "faultName": "排气阀密封渗漏",
+    "faultName": "排气阀密封面轻微漏气",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 排气阀出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 排气阀：单缸排温偏高 15~25°C，示功图膨胀段轻微下垂。",
+    "possibleCauses": "密封锥面轻度积碳或液压驱动行程微偏。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2404,10 +2407,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-03",
     "componentId": "CP-W46-06",
-    "faultName": "排气阀磨损/性能下降",
+    "faultName": "排气阀锥面烧蚀与排温异常偏高",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 排气阀运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 排气阀：单缸排温持续高报、燃烧效率下降，需拆阀研磨或换阀座。",
+    "possibleCauses": "重油钒钠高温腐蚀烧穿密封锥面或阀转子停转。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -2427,10 +2430,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-03",
     "componentId": "CP-W46-06",
-    "faultName": "排气阀卡滞/失效",
+    "faultName": "排气阀卡滞不落座或空气弹簧失效",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 排气阀发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 排气阀：单缸严重失压报警、排气倒灌，须高级工程师紧急解体更换。",
+    "possibleCauses": "空气弹簧漏气失压、阀杆结焦卡死或液压驱动失效。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2458,10 +2461,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-07",
-    "faultName": "喷油器密封渗漏",
+    "faultName": "喷油器密封垫微渗或轻微滴油",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 喷油器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 喷油器：喷油器座回油增多或排气略带黑烟，需校验启阀压力。",
+    "possibleCauses": "密封铜垫老化或针阀体密封锥面轻度磨损。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2481,10 +2484,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-07",
-    "faultName": "喷油器磨损/性能下降",
+    "faultName": "喷油器喷孔结碳与雾化不良",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 喷油器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 喷油器：单缸排温升高、冒黑烟、燃油耗率上升，试验台雾化呈偏斜油束。",
+    "possibleCauses": "重油预热温度不当结碳或弹簧疲劳致启阀压力下降。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -2504,10 +2507,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-07",
-    "faultName": "喷油器卡滞/失效",
+    "faultName": "喷油器针阀卡滞或限流阀截断失效",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 喷油器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 喷油器：单缸剧烈敲缸/爆压异常或限流阀触发单缸断油失火。",
+    "possibleCauses": "燃油含水/颗粒拉伤精密偶件导致针阀咬死或电磁阀失效。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2535,10 +2538,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-08",
-    "faultName": "喷油泵密封渗漏",
+    "faultName": "喷油泵法兰密封渗油",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 喷油泵出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 喷油泵：泵体高压接头或法兰底面出现轻微燃油渗漏。",
+    "possibleCauses": "高压油管锥面压痕或密封垫老化。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2558,10 +2561,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-08",
-    "faultName": "喷油泵磨损/性能下降",
+    "faultName": "喷油泵柱塞偶件磨损压力衰减",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 喷油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 喷油泵：单缸爆发压力 Pmax 偏低、供油量不均，负荷平衡偏差增大。",
+    "possibleCauses": "燃油磨粒磨损柱塞偶件或出油阀密封不严回漏。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -2581,10 +2584,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-08",
-    "faultName": "喷油泵卡滞/失效",
+    "faultName": "喷油泵柱塞卡滞或油门齿条咬死",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 喷油泵发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 喷油泵：调速器拉杆卡阻、主机游车或单缸完全停油失火。",
+    "possibleCauses": "燃油杂质/水分腐蚀精密柱塞副或弹簧折断。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2612,10 +2615,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-05",
     "componentId": "CP-W46-09",
-    "faultName": "机油泵密封渗漏",
+    "faultName": "机油泵轴封渗油与调压微偏",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 机油泵出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 机油泵：泵体机械密封处轻微渗油，滑油出口压略有波动。",
+    "possibleCauses": "机械密封动静环磨损或安全调压阀弹簧疲劳。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2635,16 +2638,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-05",
     "componentId": "CP-W46-09",
-    "faultName": "机油泵磨损/性能下降",
+    "faultName": "机油泵齿轮磨损泵效下降",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 机油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 机油泵：热机工况下主滑油压力偏低，需频繁调高调压阀。",
+    "possibleCauses": "齿轮/转子端面与泵壳磨损间隙增大导致内泄加剧。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-WÄR-ASM",
-        "partName": "机油泵组件",
+        "partName": "机油泵维修组件",
         "spec": "Wärtsilä 6L46F 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -2666,10 +2669,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-05",
     "componentId": "CP-W46-09",
-    "faultName": "机油泵卡滞/失效",
+    "faultName": "机油泵失压或传动失效",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 机油泵发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 机油泵：主滑油低压报警触发主机自动降速/紧急停车，须切换备用电动泵抢修。",
+    "possibleCauses": "传动花键/齿轮断裂、泵轴咬死或吸入滤网彻底堵塞。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2697,10 +2700,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-05",
     "componentId": "CP-W46-10",
-    "faultName": "机油滤器密封渗漏",
+    "faultName": "机油滤器压差偏高与端盖微渗",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 机油滤器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 机油滤器：双联滤器压差指示接近报警值，顶盖密封圈微渗。",
+    "possibleCauses": "滤芯拦截油泥增多或顶盖 O 型圈压扁。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2720,10 +2723,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-05",
     "componentId": "CP-W46-10",
-    "faultName": "机油滤器磨损/性能下降",
+    "faultName": "双联机油滤器脏堵旁通开启",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 机油滤器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 机油滤器：滤器压差高报、自动反冲洗频繁动作，滑油洁净度下降。",
+    "possibleCauses": "滑油劣化油泥积聚或反冲洗驱动机构动作迟缓。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -2743,10 +2746,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-05",
     "componentId": "CP-W46-10",
-    "faultName": "机油滤器卡滞/失效",
+    "faultName": "机油滤器滤网破损导致油道污染",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 机油滤器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 机油滤器：拆检发现滤芯破损变形且下游检测出金属颗粒，须彻底清油换芯。",
+    "possibleCauses": "长期高压差冲击击穿滤网或劣质滤芯骨架坍塌。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2774,10 +2777,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-06",
     "componentId": "CP-W46-11",
-    "faultName": "涡轮增压器密封渗漏",
+    "faultName": "涡轮增压器进气滤网脏堵压降",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 涡轮增压器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 涡轮增压器：压气机进口真空度偏大、扫气压力小幅下降。",
+    "possibleCauses": "机舱油雾灰尘附着消音滤网。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2797,16 +2800,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-06",
     "componentId": "CP-W46-11",
-    "faultName": "涡轮增压器磨损/性能下降",
+    "faultName": "涡轮叶轮积垢与增压效率下降",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 涡轮增压器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 涡轮增压器：相同负荷下增压器转速偏低、全机排温普遍上升 15~25°C。",
+    "possibleCauses": "压气机油垢或涡轮喷嘴环重油硫酸盐结垢。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-WÄR-ASM",
-        "partName": "涡轮增压器组件",
+        "partName": "涡轮增压器维修组件",
         "spec": "Wärtsilä 6L46F 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -2828,10 +2831,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-06",
     "componentId": "CP-W46-11",
-    "faultName": "涡轮增压器卡滞/失效",
+    "faultName": "涡轮增压器剧烈喘振或转子轴承卡滞",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 涡轮增压器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 涡轮增压器：增压器发出剧烈“呼哧”喘振异响与高频振动，扫气压剧烈波动。",
+    "possibleCauses": "流道严重堵塞、喷嘴环异物击伤或转子止推/径向轴承烧损。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2859,10 +2862,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-06",
     "componentId": "CP-W46-12",
-    "faultName": "中冷器密封渗漏",
+    "faultName": "中冷器端盖与水管接头微渗",
     "faultLevel": "初级",
-    "symptomSummary": "Wärtsilä 6L46F 中冷器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "Wärtsilä 6L46F 中冷器：中冷器冷却水接口或端盖密封处轻微渗漏。",
+    "possibleCauses": "密封圈热老化或管箍松动。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2882,16 +2885,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-06",
     "componentId": "CP-W46-12",
-    "faultName": "中冷器磨损/性能下降",
+    "faultName": "中冷器芯体脏堵结垢温降不足",
     "faultLevel": "中级",
-    "symptomSummary": "Wärtsilä 6L46F 中冷器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "Wärtsilä 6L46F 中冷器：增压后进气温度偏高、热负荷增大，需化学清洗芯体。",
+    "possibleCauses": "空气侧油泥结垢或水侧水垢降低传热系数。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-WÄR-ASM",
-        "partName": "中冷器组件",
+        "partName": "中冷器维修组件",
         "spec": "Wärtsilä 6L46F 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -2913,10 +2916,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-06",
     "componentId": "CP-W46-12",
-    "faultName": "中冷器卡滞/失效",
+    "faultName": "中冷器冷却芯体穿孔串液失效",
     "faultLevel": "高级",
-    "symptomSummary": "Wärtsilä 6L46F 中冷器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "Wärtsilä 6L46F 中冷器：进气歧管进水、排气冒白烟且膨胀水箱失水，须解体更换中冷器总成。",
+    "possibleCauses": "热交变疲劳开裂或冷却液防蚀失效引起芯体穿孔。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -2944,10 +2947,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-01",
     "componentId": "CP-M40-01",
-    "faultName": "气缸盖密封渗漏",
+    "faultName": "气缸盖密封垫微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 气缸盖出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 气缸盖：缸盖与缸套结合面局部密封微渗或示功阀座轻微漏气，需紧固或换垫。",
+    "possibleCauses": "密封铜垫老化压溃或缸盖螺栓预紧力不均。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -2967,16 +2970,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-01",
     "componentId": "CP-M40-01",
-    "faultName": "气缸盖磨损/性能下降",
+    "faultName": "气缸盖冷却水腔结垢与热负荷偏高",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 气缸盖运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 气缸盖：单缸冷却水出口温差偏大，缸盖火力面热负荷升高。",
+    "possibleCauses": "淡水冷却水腔水垢沉积或节流孔轻微堵塞。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MTU-ASM",
-        "partName": "气缸盖组件",
+        "partName": "气缸盖维修组件",
         "spec": "MTU 20V 4000 M93L 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -2998,10 +3001,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-01",
     "componentId": "CP-M40-01",
-    "faultName": "气缸盖卡滞/失效",
+    "faultName": "气缸盖火力面裂纹或冷却水串漏",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 气缸盖发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 气缸盖：排气持续冒白烟、膨胀水箱液位下降或水压试验保压失败，存在停机风险。",
+    "possibleCauses": "长期交变热疲劳、缺水过热或急冷热冲击导致火力面裂纹。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3029,10 +3032,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-01",
     "componentId": "CP-M40-02",
-    "faultName": "气缸套密封渗漏",
+    "faultName": "气缸套水封橡胶圈微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 气缸套出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 气缸套：气缸套下部检漏孔出现微量冷却水滴渗。",
+    "possibleCauses": "O型水封橡胶圈老化硬化或装配压缩量不足。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3052,16 +3055,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-01",
     "componentId": "CP-M40-02",
-    "faultName": "气缸套磨损/性能下降",
+    "faultName": "气缸套异常磨损与水侧穴蚀",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 气缸套运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 气缸套：吊缸测量缸径椭圆度/圆柱度逼近极限，水侧可见点状穴蚀坑。",
+    "possibleCauses": "高硫油低温酸腐蚀、冷却水缓蚀剂不足或配缸间隙偏大。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MTU-ASM",
-        "partName": "气缸套组件",
+        "partName": "气缸套维修组件",
         "spec": "MTU 20V 4000 M93L 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -3083,10 +3086,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-01",
     "componentId": "CP-M40-02",
-    "faultName": "气缸套卡滞/失效",
+    "faultName": "气缸套拉缸擦伤或纵向裂纹",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 气缸套发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 气缸套：曲轴箱油雾浓度报警、扫气箱高温冒烟，镜检可见严重纵向拉伤或裂纹。",
+    "possibleCauses": "气缸注油中断、冷却失效或断环顶死引起油膜破裂金属熔着。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3114,10 +3117,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-02",
     "componentId": "CP-M40-03",
-    "faultName": "活塞组件密封渗漏",
+    "faultName": "活塞环轻微窜气渗油",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 活塞组件出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 活塞组件：扫气箱残油增多、单缸压缩压力 Pc 轻度偏低。",
+    "possibleCauses": "活塞环积碳轻度粘滞或刮油环张力衰减。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3137,10 +3140,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-02",
     "componentId": "CP-M40-03",
-    "faultName": "活塞组件磨损/性能下降",
+    "faultName": "活塞环磨损超限与积碳胶结",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 活塞组件运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 活塞组件：扫气口检查发现活塞环槽积碳胶结、端隙/天地间隙超标。",
+    "possibleCauses": "低负荷燃烧不良结焦或气缸油注油率失调。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -3160,10 +3163,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-02",
     "componentId": "CP-M40-03",
-    "faultName": "活塞组件卡滞/失效",
+    "faultName": "活塞顶烧蚀或活塞环折断拉缸",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 活塞组件发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 活塞组件：单缸爆压骤降、曲轴箱窜气剧增伴异响，须立即吊缸大修。",
+    "possibleCauses": "喷油器严重滴油局部过热烧蚀或冷态端隙过小热膨胀断环。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3191,10 +3194,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-02",
     "componentId": "CP-M40-04",
-    "faultName": "连杆轴承密封渗漏",
+    "faultName": "连杆轴承油温偏高与微弱异响",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 连杆轴承出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 连杆轴承：单缸曲柄销回油温度较均温偏高 4~6°C，曲轴箱听诊轻微杂音。",
+    "possibleCauses": "滑油黏度偏低或油道局部轻微杂质。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3214,16 +3217,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-02",
     "componentId": "CP-M40-04",
-    "faultName": "连杆轴承磨损/性能下降",
+    "faultName": "连杆轴瓦磨损间隙超标",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 连杆轴承运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 连杆轴承：压铅/塞尺实测连杆大端径向间隙超限，滑油压力小幅回落。",
+    "possibleCauses": "长期高负荷交变冲击导致巴氏合金层疲劳剥落。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MTU-ASM",
-        "partName": "连杆轴承组件",
+        "partName": "连杆轴承维修组件",
         "spec": "MTU 20V 4000 M93L 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -3245,10 +3248,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-02",
     "componentId": "CP-M40-04",
-    "faultName": "连杆轴承卡滞/失效",
+    "faultName": "连杆轴承烧瓦或抱轴风险",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 连杆轴承发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 连杆轴承：曲轴箱 OMD 油雾报警、滤器检出合金碎屑、金属焦糊味，须立即停机。",
+    "possibleCauses": "滑油失压中断、油质乳化进水或轴瓦过盈量不足走外圆。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3276,10 +3279,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-03",
     "componentId": "CP-M40-05",
-    "faultName": "进气阀密封渗漏",
+    "faultName": "进气阀间隙偏移与轻微漏气",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 进气阀出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 进气阀：配气机构轻微敲击声，进气阀冷态间隙偏离说明书标准。",
+    "possibleCauses": "摇臂调节螺钉松动或气阀锥面轻度磨损。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3299,10 +3302,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-03",
     "componentId": "CP-M40-05",
-    "faultName": "进气阀磨损/性能下降",
+    "faultName": "进气阀密封锥面磨损积碳",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 进气阀运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 进气阀：进气支管反窜温升，单缸压缩压力 Pc 偏低。",
+    "possibleCauses": "进气含油雾积碳垫伤密封带或旋转器失效。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -3322,10 +3325,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-03",
     "componentId": "CP-M40-05",
-    "faultName": "进气阀卡滞/失效",
+    "faultName": "进气阀卡滞或阀杆断裂",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 进气阀发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 进气阀：单缸不发火伴剧烈金属撞击声，存在气阀落缸打坏活塞顶风险。",
+    "possibleCauses": "阀导套磨损咬死、弹簧折断或热疲劳断裂。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3353,10 +3356,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-03",
     "componentId": "CP-M40-06",
-    "faultName": "排气阀密封渗漏",
+    "faultName": "排气阀密封面轻微漏气",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 排气阀出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 排气阀：单缸排温偏高 15~25°C，示功图膨胀段轻微下垂。",
+    "possibleCauses": "密封锥面轻度积碳或液压驱动行程微偏。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3376,10 +3379,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-03",
     "componentId": "CP-M40-06",
-    "faultName": "排气阀磨损/性能下降",
+    "faultName": "排气阀锥面烧蚀与排温异常偏高",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 排气阀运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 排气阀：单缸排温持续高报、燃烧效率下降，需拆阀研磨或换阀座。",
+    "possibleCauses": "重油钒钠高温腐蚀烧穿密封锥面或阀转子停转。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -3399,10 +3402,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-03",
     "componentId": "CP-M40-06",
-    "faultName": "排气阀卡滞/失效",
+    "faultName": "排气阀卡滞不落座或空气弹簧失效",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 排气阀发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 排气阀：单缸严重失压报警、排气倒灌，须高级工程师紧急解体更换。",
+    "possibleCauses": "空气弹簧漏气失压、阀杆结焦卡死或液压驱动失效。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3430,10 +3433,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-04",
     "componentId": "CP-M40-07",
-    "faultName": "喷油器密封渗漏",
+    "faultName": "喷油器密封垫微渗或轻微滴油",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 喷油器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 喷油器：喷油器座回油增多或排气略带黑烟，需校验启阀压力。",
+    "possibleCauses": "密封铜垫老化或针阀体密封锥面轻度磨损。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3453,10 +3456,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-04",
     "componentId": "CP-M40-07",
-    "faultName": "喷油器磨损/性能下降",
+    "faultName": "喷油器喷孔结碳与雾化不良",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 喷油器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 喷油器：单缸排温升高、冒黑烟、燃油耗率上升，试验台雾化呈偏斜油束。",
+    "possibleCauses": "重油预热温度不当结碳或弹簧疲劳致启阀压力下降。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -3476,10 +3479,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-04",
     "componentId": "CP-M40-07",
-    "faultName": "喷油器卡滞/失效",
+    "faultName": "喷油器针阀卡滞或限流阀截断失效",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 喷油器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 喷油器：单缸剧烈敲缸/爆压异常或限流阀触发单缸断油失火。",
+    "possibleCauses": "燃油含水/颗粒拉伤精密偶件导致针阀咬死或电磁阀失效。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3507,10 +3510,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-04",
     "componentId": "CP-M40-08",
-    "faultName": "高压油泵密封渗漏",
+    "faultName": "高压油泵低压端接头微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 高压油泵出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 高压油泵：高压共轨供油泵低压进回油口轻微渗油。",
+    "possibleCauses": "密封垫圈老化或卡箍松动。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3530,16 +3533,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-04",
     "componentId": "CP-M40-08",
-    "faultName": "高压油泵磨损/性能下降",
+    "faultName": "高压油泵泵效衰减轨压波动",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 高压油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 高压油泵：高负荷下实际共轨压力低于目标设定曲线，ECU 报轨压偏差。",
+    "possibleCauses": "高压柱塞偶件磨损或比例调压阀（PRV）内漏。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MTU-ASM",
-        "partName": "高压油泵组件",
+        "partName": "高压油泵维修组件",
         "spec": "MTU 20V 4000 M93L 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -3561,10 +3564,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-04",
     "componentId": "CP-M40-08",
-    "faultName": "高压油泵卡滞/失效",
+    "faultName": "高压油泵失压或内部精密副抱死",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 高压油泵发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 高压油泵：起动轨压无法建立导致无法着车或运行中轨压骤降停机。",
+    "possibleCauses": "预润滑不足干磨损伤、燃油含水锈蚀或驱动联轴节损坏。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3592,10 +3595,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-05",
     "componentId": "CP-M40-09",
-    "faultName": "机油泵密封渗漏",
+    "faultName": "机油泵轴封渗油与调压微偏",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 机油泵出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 机油泵：泵体机械密封处轻微渗油，滑油出口压略有波动。",
+    "possibleCauses": "机械密封动静环磨损或安全调压阀弹簧疲劳。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3615,16 +3618,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-05",
     "componentId": "CP-M40-09",
-    "faultName": "机油泵磨损/性能下降",
+    "faultName": "机油泵齿轮磨损泵效下降",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 机油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 机油泵：热机工况下主滑油压力偏低，需频繁调高调压阀。",
+    "possibleCauses": "齿轮/转子端面与泵壳磨损间隙增大导致内泄加剧。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MTU-ASM",
-        "partName": "机油泵组件",
+        "partName": "机油泵维修组件",
         "spec": "MTU 20V 4000 M93L 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -3646,10 +3649,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-05",
     "componentId": "CP-M40-09",
-    "faultName": "机油泵卡滞/失效",
+    "faultName": "机油泵失压或传动失效",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 机油泵发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 机油泵：主滑油低压报警触发主机自动降速/紧急停车，须切换备用电动泵抢修。",
+    "possibleCauses": "传动花键/齿轮断裂、泵轴咬死或吸入滤网彻底堵塞。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3677,10 +3680,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-05",
     "componentId": "CP-M40-10",
-    "faultName": "机油滤器密封渗漏",
+    "faultName": "机油滤器压差偏高与端盖微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 机油滤器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 机油滤器：双联滤器压差指示接近报警值，顶盖密封圈微渗。",
+    "possibleCauses": "滤芯拦截油泥增多或顶盖 O 型圈压扁。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3700,10 +3703,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-05",
     "componentId": "CP-M40-10",
-    "faultName": "机油滤器磨损/性能下降",
+    "faultName": "双联机油滤器脏堵旁通开启",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 机油滤器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 机油滤器：滤器压差高报、自动反冲洗频繁动作，滑油洁净度下降。",
+    "possibleCauses": "滑油劣化油泥积聚或反冲洗驱动机构动作迟缓。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
@@ -3723,10 +3726,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-05",
     "componentId": "CP-M40-10",
-    "faultName": "机油滤器卡滞/失效",
+    "faultName": "机油滤器滤网破损导致油道污染",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 机油滤器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 机油滤器：拆检发现滤芯破损变形且下游检测出金属颗粒，须彻底清油换芯。",
+    "possibleCauses": "长期高压差冲击击穿滤网或劣质滤芯骨架坍塌。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3754,10 +3757,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-06",
     "componentId": "CP-M40-11",
-    "faultName": "顺序涡轮增压器密封渗漏",
+    "faultName": "顺序增压气控管路微漏与压差偏高",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 顺序涡轮增压器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 顺序涡轮增压器：进气滤网压降略升，气控电磁阀接头轻微漏气。",
+    "possibleCauses": "气控接头密封老化或进气滤棉积灰。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3777,16 +3780,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-06",
     "componentId": "CP-M40-11",
-    "faultName": "顺序涡轮增压器磨损/性能下降",
+    "faultName": "顺序增压切入滞后与叶轮积垢",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 顺序涡轮增压器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 顺序涡轮增压器：中高负荷加速响应变慢、单侧排温略升，叶轮可见油泥积碳。",
+    "possibleCauses": "长期低负荷运行积碳或切换翻板动作迟缓。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MTU-ASM",
-        "partName": "顺序涡轮增压器组件",
+        "partName": "顺序涡轮增压器维修组件",
         "spec": "MTU 20V 4000 M93L 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -3808,10 +3811,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-06",
     "componentId": "CP-M40-11",
-    "faultName": "顺序涡轮增压器卡滞/失效",
+    "faultName": "顺序增压切换翻板卡滞或副增压器失效",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 顺序涡轮增压器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 顺序涡轮增压器：中高负荷切换两级增压时动力受限、排温骤升冒黑烟，ADEC 报切换故障。",
+    "possibleCauses": "废气切换翻板高温卡死、气动执行器失效或副增压器转子抱死。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -3839,10 +3842,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-06",
     "componentId": "CP-M40-12",
-    "faultName": "中冷器密封渗漏",
+    "faultName": "中冷器端盖与水管接头微渗",
     "faultLevel": "初级",
-    "symptomSummary": "MTU 20V 4000 M93L 中冷器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
-    "possibleCauses": "密封垫片老化硬化、紧固螺栓松动或滤芯脏堵。",
+    "symptomSummary": "MTU 20V 4000 M93L 中冷器：中冷器冷却水接口或端盖密封处轻微渗漏。",
+    "possibleCauses": "密封圈热老化或管箍松动。",
     "troubleshootingSteps": "1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "estimatedHours": 2.5,
     "spareParts": [
@@ -3862,16 +3865,16 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-06",
     "componentId": "CP-M40-12",
-    "faultName": "中冷器磨损/性能下降",
+    "faultName": "中冷器芯体脏堵结垢温降不足",
     "faultLevel": "中级",
-    "symptomSummary": "MTU 20V 4000 M93L 中冷器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
-    "possibleCauses": "长期交变热负荷磨粒磨损、润滑油膜衰减或零部件疲劳。",
+    "symptomSummary": "MTU 20V 4000 M93L 中冷器：增压后进气温度偏高、热负荷增大，需化学清洗芯体。",
+    "possibleCauses": "空气侧油泥结垢或水侧水垢降低传热系数。",
     "troubleshootingSteps": "1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "estimatedHours": 5,
     "spareParts": [
       {
         "partCode": "SP-MTU-ASM",
-        "partName": "中冷器组件",
+        "partName": "中冷器维修组件",
         "spec": "MTU 20V 4000 M93L 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -3893,10 +3896,10 @@ export const SEED_FAULTS: FaultDefinition[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-06",
     "componentId": "CP-M40-12",
-    "faultName": "中冷器卡滞/失效",
+    "faultName": "中冷器冷却芯体穿孔串液失效",
     "faultLevel": "高级",
-    "symptomSummary": "MTU 20V 4000 M93L 中冷器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
-    "possibleCauses": "极端工况咬死卡滞、驱动执行机构失效或金属疲劳损伤。",
+    "symptomSummary": "MTU 20V 4000 M93L 中冷器：进气歧管进水、排气冒白烟且膨胀水箱失水，须解体更换中冷器总成。",
+    "possibleCauses": "热交变疲劳开裂或冷却液防蚀失效引起芯体穿孔。",
     "troubleshootingSteps": "1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "estimatedHours": 10,
     "spareParts": [
@@ -4125,6 +4128,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-01",
+    "cylinderUnit": "#1 缸",
+    "engineRunningHours": 18460,
     "faultId": "FT-G60-001",
     "faultLevel": "初级",
     "sparePartsHint": "气缸盖垫片(SP-003)×1套",
@@ -4138,7 +4143,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2 的 机体与缸盖—气缸盖 发生「气缸盖密封渗漏」。MAN B&W 6G60ME-C9.2 气缸盖出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
+    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2（#1 缸，RH 18460h）的 机体与缸盖—气缸盖 发生「气缸盖密封垫微渗」。MAN B&W 6G60ME-C9.2 气缸盖：缸盖与缸套结合面局部密封微渗或示功阀座轻微漏气，需紧固或换垫。",
     "priority": "一般",
     "reportedBy": "远洋轮 A · 赵工",
     "planCompleteTime": "2026-11-30 12:35",
@@ -4156,7 +4161,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "赵工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）气缸盖 存在「气缸盖密封渗漏」，已自动匹配【初级】故障等级及备件提示。"
+        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）气缸盖 存在「气缸盖密封垫微渗」，已自动匹配【初级】故障等级及备件提示。"
       }
     ]
   },
@@ -4166,6 +4171,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-07",
+    "cylinderUnit": "#2 缸",
+    "engineRunningHours": 12328,
     "faultId": "FT-W46-056",
     "faultLevel": "中级",
     "sparePartsHint": "喷油器(SP-006)×1只",
@@ -4179,7 +4186,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A Wärtsilä 6L46F 的 燃油喷射—喷油器 发生「喷油器磨损/性能下降」。Wärtsilä 6L46F 喷油器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
+    "faultDescription": "远洋轮 A Wärtsilä 6L46F（#2 缸，RH 12328h）的 燃油喷射—喷油器 发生「喷油器喷孔结碳与雾化不良」。Wärtsilä 6L46F 喷油器：单缸排温升高、冒黑烟、燃油耗率上升，试验台雾化呈偏斜油束。",
     "priority": "紧急",
     "reportedBy": "远洋轮 A · 钱工",
     "planCompleteTime": "2026-11-29 09:10",
@@ -4197,7 +4204,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "钱工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）喷油器 存在「喷油器磨损/性能下降」，已自动匹配【中级】故障等级及备件提示。"
+        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）喷油器 存在「喷油器喷孔结碳与雾化不良」，已自动匹配【中级】故障等级及备件提示。"
       }
     ]
   },
@@ -4207,6 +4214,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-03",
     "componentId": "CP-M40-06",
+    "cylinderUnit": "A3 缸",
+    "engineRunningHours": 6796,
     "faultId": "FT-M40-090",
     "faultLevel": "高级",
     "sparePartsHint": "进气门/排气门(SP-012)×1只；密封垫片套装(SP-015)×1套",
@@ -4228,7 +4237,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "交通艇 B MTU 20V 4000 M93L 的 配气机构—排气阀 发生「排气阀卡滞/失效」。MTU 20V 4000 M93L 排气阀发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
+    "faultDescription": "交通艇 B MTU 20V 4000 M93L（A3 缸，RH 6796h）的 配气机构—排气阀 发生「排气阀卡滞不落座或空气弹簧失效」。MTU 20V 4000 M93L 排气阀：单缸严重失压报警、排气倒灌，须高级工程师紧急解体更换。",
     "priority": "特急",
     "reportedBy": "交通艇 B · 冯工",
     "planCompleteTime": "2026-11-28 08:40",
@@ -4246,7 +4255,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "冯工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）排气阀 存在「排气阀卡滞/失效」，已自动匹配【高级】故障等级及备件提示。"
+        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）排气阀 存在「排气阀卡滞不落座或空气弹簧失效」，已自动匹配【高级】故障等级及备件提示。"
       }
     ]
   },
@@ -4256,6 +4265,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-02",
     "componentId": "CP-G60-03",
+    "cylinderUnit": "#4 缸",
+    "engineRunningHours": 18484,
     "faultId": "FT-G60-008",
     "faultLevel": "中级",
     "sparePartsHint": "活塞环组(SP-004)×1组",
@@ -4269,7 +4280,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "偏低"
       }
     ],
-    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2 的 曲柄连杆—活塞组件 发生「活塞组件磨损/性能下降」。MAN B&W 6G60ME-C9.2 活塞组件运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
+    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2（#4 缸，RH 18484h）的 曲柄连杆—活塞组件 发生「活塞环磨损超限与积碳胶结」。MAN B&W 6G60ME-C9.2 活塞组件：扫气口检查发现活塞环槽积碳胶结、端隙/天地间隙超标。",
     "priority": "紧急",
     "reportedBy": "远洋轮 A · 何工",
     "planCompleteTime": "2026-11-28 16:20",
@@ -4291,7 +4302,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "何工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）活塞组件 存在「活塞组件磨损/性能下降」，已自动匹配【中级】故障等级及备件提示。"
+        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）活塞组件 存在「活塞环磨损超限与积碳胶结」，已自动匹配【中级】故障等级及备件提示。"
       },
       {
         "id": "LOG-4-2",
@@ -4312,6 +4323,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-05",
     "componentId": "CP-W46-10",
+    "cylinderUnit": "主滑油管系单元",
+    "engineRunningHours": 12352,
     "faultId": "FT-W46-064",
     "faultLevel": "初级",
     "sparePartsHint": "机油滤器滤芯(SP-014)×1只",
@@ -4325,7 +4338,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A Wärtsilä 6L46F 的 润滑系统—机油滤器 发生「机油滤器密封渗漏」。Wärtsilä 6L46F 机油滤器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
+    "faultDescription": "远洋轮 A Wärtsilä 6L46F（主滑油管系单元，RH 12352h）的 润滑系统—机油滤器 发生「机油滤器压差偏高与端盖微渗」。Wärtsilä 6L46F 机油滤器：双联滤器压差指示接近报警值，顶盖密封圈微渗。",
     "priority": "一般",
     "reportedBy": "远洋轮 A · 赵工",
     "planCompleteTime": "2026-11-28 14:05",
@@ -4347,7 +4360,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "赵工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）机油滤器 存在「机油滤器密封渗漏」，已自动匹配【初级】故障等级及备件提示。"
+        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）机油滤器 存在「机油滤器压差偏高与端盖微渗」，已自动匹配【初级】故障等级及备件提示。"
       },
       {
         "id": "LOG-5-2",
@@ -4368,6 +4381,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-04",
     "componentId": "CP-M40-07",
+    "cylinderUnit": "B6 缸",
+    "engineRunningHours": 6820,
     "faultId": "FT-M40-093",
     "faultLevel": "高级",
     "sparePartsHint": "共轨喷油器(SP-011)×1只；密封垫片套装(SP-015)×1套",
@@ -4389,7 +4404,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "交通艇 B MTU 20V 4000 M93L 的 燃油喷射—喷油器 发生「喷油器卡滞/失效」。MTU 20V 4000 M93L 喷油器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
+    "faultDescription": "交通艇 B MTU 20V 4000 M93L（B6 缸，RH 6820h）的 燃油喷射—喷油器 发生「喷油器针阀卡滞或限流阀截断失效」。MTU 20V 4000 M93L 喷油器：单缸剧烈敲缸/爆压异常或限流阀触发单缸断油失火。",
     "priority": "特急",
     "reportedBy": "交通艇 B · 钱工",
     "planCompleteTime": "2026-11-26 11:30",
@@ -4411,7 +4426,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "钱工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）喷油器 存在「喷油器卡滞/失效」，已自动匹配【高级】故障等级及备件提示。"
+        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）喷油器 存在「喷油器针阀卡滞或限流阀截断失效」，已自动匹配【高级】故障等级及备件提示。"
       },
       {
         "id": "LOG-6-2",
@@ -4432,6 +4447,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-03",
     "componentId": "CP-G60-05",
+    "cylinderUnit": "#1 缸",
+    "engineRunningHours": 18508,
     "faultId": "FT-G60-013",
     "faultLevel": "初级",
     "sparePartsHint": "密封垫片套装(SP-015)×1套",
@@ -4445,7 +4462,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2 的 配气机构—排气阀 发生「排气阀密封渗漏」。MAN B&W 6G60ME-C9.2 排气阀出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
+    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2（#1 缸，RH 18508h）的 配气机构—排气阀 发生「排气阀密封面轻微漏气」。MAN B&W 6G60ME-C9.2 排气阀：单缸排温偏高 15~25°C，示功图膨胀段轻微下垂。",
     "priority": "一般",
     "reportedBy": "远洋轮 A · 冯工",
     "planCompleteTime": "2026-11-27 10:15",
@@ -4457,7 +4474,12 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-25 10:45",
     "startedAt": "2026-11-25 11:45",
-    "repairRecord": "已按标准工艺执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
+    "repairRecord": "已按标准工艺对 #1 缸 执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "rollbackCount": 0,
     "logs": [
       {
@@ -4469,7 +4491,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "冯工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）排气阀 存在「排气阀密封渗漏」，已自动匹配【初级】故障等级及备件提示。"
+        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）排气阀 存在「排气阀密封面轻微漏气」，已自动匹配【初级】故障等级及备件提示。"
       },
       {
         "id": "LOG-7-2",
@@ -4490,8 +4512,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-08",
         "operatorName": "吴工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「排气阀密封渗漏」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 #1 缸 开始「排气阀密封面轻微漏气」拆检作业。"
       }
     ]
   },
@@ -4501,6 +4523,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-01",
     "componentId": "CP-W46-02",
+    "cylinderUnit": "#2 缸",
+    "engineRunningHours": 12376,
     "faultId": "FT-W46-041",
     "faultLevel": "中级",
     "sparePartsHint": "气缸套密封圈(SP-009)×1只",
@@ -4514,7 +4538,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A Wärtsilä 6L46F 的 机体与缸盖—气缸套 发生「气缸套磨损/性能下降」。Wärtsilä 6L46F 气缸套运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
+    "faultDescription": "远洋轮 A Wärtsilä 6L46F（#2 缸，RH 12376h）的 机体与缸盖—气缸套 发生「气缸套异常磨损与水侧穴蚀」。Wärtsilä 6L46F 气缸套：吊缸测量缸径椭圆度/圆柱度逼近极限，水侧可见点状穴蚀坑。",
     "priority": "紧急",
     "reportedBy": "远洋轮 A · 何工",
     "planCompleteTime": "2026-11-26 15:50",
@@ -4526,7 +4550,12 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-24 16:20",
     "startedAt": "2026-11-24 17:20",
-    "repairRecord": "已按标准工艺执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
+    "repairRecord": "已按标准工艺对 #2 缸 执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "rollbackCount": 0,
     "logs": [
       {
@@ -4538,7 +4567,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "何工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）气缸套 存在「气缸套磨损/性能下降」，已自动匹配【中级】故障等级及备件提示。"
+        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）气缸套 存在「气缸套异常磨损与水侧穴蚀」，已自动匹配【中级】故障等级及备件提示。"
       },
       {
         "id": "LOG-8-2",
@@ -4559,8 +4588,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-09",
         "operatorName": "郑工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「气缸套磨损/性能下降」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 #2 缸 开始「气缸套异常磨损与水侧穴蚀」拆检作业。"
       }
     ]
   },
@@ -4570,6 +4599,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-06",
     "componentId": "CP-M40-11",
+    "cylinderUnit": "T/C #1 增压器",
+    "engineRunningHours": 6844,
     "faultId": "FT-M40-105",
     "faultLevel": "高级",
     "sparePartsHint": "顺序涡轮增压器总成(SP-MTU-ASM)×1套；密封垫片套装(SP-015)×1套",
@@ -4591,7 +4622,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "交通艇 B MTU 20V 4000 M93L 的 增压系统—顺序涡轮增压器 发生「顺序涡轮增压器卡滞/失效」。MTU 20V 4000 M93L 顺序涡轮增压器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
+    "faultDescription": "交通艇 B MTU 20V 4000 M93L（T/C #1 增压器，RH 6844h）的 增压系统—顺序涡轮增压器 发生「顺序增压切换翻板卡滞或副增压器失效」。MTU 20V 4000 M93L 顺序涡轮增压器：中高负荷切换两级增压时动力受限、排温骤升冒黑烟，ADEC 报切换故障。",
     "priority": "特急",
     "reportedBy": "交通艇 B · 赵工",
     "planCompleteTime": "2026-11-25 09:25",
@@ -4603,7 +4634,12 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "高级",
     "dispatchedAt": "2026-11-24 09:55",
     "startedAt": "2026-11-24 10:55",
-    "repairRecord": "已按标准工艺执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
+    "repairRecord": "已按标准工艺对 T/C #1 增压器 执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "rollbackCount": 1,
     "lastRollbackReason": "高负荷切换两级顺序增压试车时出现轻微喘振、增压压力波动超 8%，判定试车不通过，退回维修中复查切换阀执行器并重新动平衡。",
     "logs": [
@@ -4616,7 +4652,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "赵工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）顺序涡轮增压器 存在「顺序涡轮增压器卡滞/失效」，已自动匹配【高级】故障等级及备件提示。"
+        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）顺序涡轮增压器 存在「顺序增压切换翻板卡滞或副增压器失效」，已自动匹配【高级】故障等级及备件提示。"
       },
       {
         "id": "LOG-9-2",
@@ -4637,8 +4673,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-03",
         "operatorName": "王工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 交通艇 B 机舱并按标准工艺开始「顺序涡轮增压器卡滞/失效」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 交通艇 B 机舱对 T/C #1 增压器 开始「顺序增压切换翻板卡滞或副增压器失效」拆检作业。"
       },
       {
         "id": "LOG-9-4",
@@ -4671,13 +4707,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-05",
     "componentId": "CP-G60-09",
+    "cylinderUnit": "主滑油管系单元",
+    "engineRunningHours": 18532,
     "faultId": "FT-G60-026",
     "faultLevel": "中级",
-    "sparePartsHint": "机油泵组件(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "机油泵维修组件(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "机油泵组件",
+        "partName": "机油泵维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -4692,7 +4730,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2 的 润滑系统—机油泵 发生「机油泵磨损/性能下降」。MAN B&W 6G60ME-C9.2 机油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
+    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2（主滑油管系单元，RH 18532h）的 润滑系统—机油泵 发生「机油泵齿轮磨损泵效下降」。MAN B&W 6G60ME-C9.2 机油泵：热机工况下主滑油压力偏低，需频繁调高调压阀。",
     "priority": "紧急",
     "reportedBy": "远洋轮 A · 钱工",
     "planCompleteTime": "2026-11-25 17:40",
@@ -4704,8 +4742,13 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "高级",
     "dispatchedAt": "2026-11-23 18:10",
     "startedAt": "2026-11-23 19:10",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-24 00:40",
-    "repairRecord": "已按标准工艺执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
+    "repairRecord": "已按标准工艺对 主滑油管系单元 执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "repairHours": 5,
     "rollbackCount": 0,
     "logs": [
@@ -4718,7 +4761,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "钱工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）机油泵 存在「机油泵磨损/性能下降」，已自动匹配【中级】故障等级及备件提示。"
+        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）机油泵 存在「机油泵齿轮磨损泵效下降」，已自动匹配【中级】故障等级及备件提示。"
       },
       {
         "id": "LOG-10-2",
@@ -4739,8 +4782,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-02",
         "operatorName": "李工",
         "operatorRole": "维修主管",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「机油泵磨损/性能下降」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 主滑油管系单元 开始「机油泵齿轮磨损泵效下降」拆检作业。"
       },
       {
         "id": "LOG-10-4",
@@ -4761,6 +4804,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-02",
     "componentId": "CP-W46-04",
+    "cylinderUnit": "#5 缸",
+    "engineRunningHours": 12400,
     "faultId": "FT-W46-046",
     "faultLevel": "初级",
     "sparePartsHint": "密封垫片套装(SP-015)×1套",
@@ -4774,7 +4819,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A Wärtsilä 6L46F 的 曲柄连杆—连杆轴承 发生「连杆轴承密封渗漏」。Wärtsilä 6L46F 连杆轴承出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
+    "faultDescription": "远洋轮 A Wärtsilä 6L46F（#5 缸，RH 12400h）的 曲柄连杆—连杆轴承 发生「连杆轴承油温偏高与微弱异响」。Wärtsilä 6L46F 连杆轴承：单缸曲柄销回油温度较均温偏高 4~6°C，曲轴箱听诊轻微杂音。",
     "priority": "一般",
     "reportedBy": "远洋轮 A · 冯工",
     "planCompleteTime": "2026-11-25 13:10",
@@ -4786,8 +4831,13 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-23 13:40",
     "startedAt": "2026-11-23 14:40",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-23 17:40",
-    "repairRecord": "已按标准工艺执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
+    "repairRecord": "已按标准工艺对 #5 缸 执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "repairHours": 2.5,
     "rollbackCount": 0,
     "logs": [
@@ -4800,7 +4850,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "冯工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）连杆轴承 存在「连杆轴承密封渗漏」，已自动匹配【初级】故障等级及备件提示。"
+        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）连杆轴承 存在「连杆轴承油温偏高与微弱异响」，已自动匹配【初级】故障等级及备件提示。"
       },
       {
         "id": "LOG-11-2",
@@ -4821,8 +4871,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-10",
         "operatorName": "黄工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「连杆轴承密封渗漏」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 #5 缸 开始「连杆轴承油温偏高与微弱异响」拆检作业。"
       },
       {
         "id": "LOG-11-4",
@@ -4843,6 +4893,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-01",
     "componentId": "CP-M40-01",
+    "cylinderUnit": "B2 缸",
+    "engineRunningHours": 6868,
     "faultId": "FT-M40-075",
     "faultLevel": "高级",
     "sparePartsHint": "气缸盖总成(SP-MTU-ASM)×1套；密封垫片套装(SP-015)×1套",
@@ -4864,7 +4916,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "交通艇 B MTU 20V 4000 M93L 的 机体与缸盖—气缸盖 发生「气缸盖卡滞/失效」。MTU 20V 4000 M93L 气缸盖发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
+    "faultDescription": "交通艇 B MTU 20V 4000 M93L（B2 缸，RH 6868h）的 机体与缸盖—气缸盖 发生「气缸盖火力面裂纹或冷却水串漏」。MTU 20V 4000 M93L 气缸盖：排气持续冒白烟、膨胀水箱液位下降或水压试验保压失败，存在停机风险。",
     "priority": "特急",
     "reportedBy": "交通艇 B · 何工",
     "planCompleteTime": "2026-11-23 10:55",
@@ -4876,8 +4928,13 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "高级",
     "dispatchedAt": "2026-11-22 11:25",
     "startedAt": "2026-11-22 12:25",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-22 23:55",
-    "repairRecord": "已按标准工艺执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
+    "repairRecord": "已按标准工艺对 B2 缸 执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "repairHours": 11,
     "rollbackCount": 0,
     "logs": [
@@ -4890,7 +4947,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "何工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）气缸盖 存在「气缸盖卡滞/失效」，已自动匹配【高级】故障等级及备件提示。"
+        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）气缸盖 存在「气缸盖火力面裂纹或冷却水串漏」，已自动匹配【高级】故障等级及备件提示。"
       },
       {
         "id": "LOG-12-2",
@@ -4911,8 +4968,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-04",
         "operatorName": "孙工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 交通艇 B 机舱并按标准工艺开始「气缸盖卡滞/失效」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 交通艇 B 机舱对 B2 缸 开始「气缸盖火力面裂纹或冷却水串漏」拆检作业。"
       },
       {
         "id": "LOG-12-4",
@@ -4933,13 +4990,15 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-06",
     "componentId": "CP-G60-11",
+    "cylinderUnit": "T/C #1 增压器",
+    "engineRunningHours": 18556,
     "faultId": "FT-G60-032",
     "faultLevel": "中级",
-    "sparePartsHint": "涡轮增压器组件(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
+    "sparePartsHint": "涡轮增压器维修组件(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
     "spareParts": [
       {
         "partCode": "SP-MAN-ASM",
-        "partName": "涡轮增压器组件",
+        "partName": "涡轮增压器维修组件",
         "spec": "MAN B&W 6G60ME-C9.2 专用标准件",
         "quantity": 1,
         "unit": "套",
@@ -4954,7 +5013,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2 的 增压系统—涡轮增压器 发生「涡轮增压器磨损/性能下降」。MAN B&W 6G60ME-C9.2 涡轮增压器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
+    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2（T/C #1 增压器，RH 18556h）的 增压系统—涡轮增压器 发生「涡轮叶轮积垢与增压效率下降」。MAN B&W 6G60ME-C9.2 涡轮增压器：相同负荷下增压器转速偏低、全机排温普遍上升 15~25°C。",
     "priority": "紧急",
     "reportedBy": "远洋轮 A · 赵工",
     "planCompleteTime": "2026-11-24 08:30",
@@ -4966,10 +5025,24 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "高级",
     "dispatchedAt": "2026-11-22 09:00",
     "startedAt": "2026-11-22 10:00",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-22 16:30",
     "acceptedAt": "2026-11-22 18:30",
-    "repairRecord": "已按标准工艺执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
+    "repairRecord": "已按标准工艺对 T/C #1 增压器 执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "repairHours": 6,
+    "trialMetrics": {
+      "exhaustTempC": 342,
+      "pmaxBar": 168,
+      "pcompBar": 132,
+      "scavengePressureBar": 2.65,
+      "lubeOilPressureBar": 4.2,
+      "lubeOilTempC": 54
+    },
+    "acceptedBySignature": "李工 · 机务主管 (2/E)（2026-11-22 18:30 电子签验）",
     "satisfactionScore": 5,
     "acceptanceComment": "增压器负荷试车振动与扫气压力全部恢复标定值，验收通过。",
     "rollbackCount": 0,
@@ -4983,7 +5056,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "赵工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）涡轮增压器 存在「涡轮增压器磨损/性能下降」，已自动匹配【中级】故障等级及备件提示。"
+        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）涡轮增压器 存在「涡轮叶轮积垢与增压效率下降」，已自动匹配【中级】故障等级及备件提示。"
       },
       {
         "id": "LOG-13-2",
@@ -5004,8 +5077,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-05",
         "operatorName": "周工",
         "operatorRole": "维修主管",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「涡轮增压器磨损/性能下降」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 T/C #1 增压器 开始「涡轮叶轮积垢与增压效率下降」拆检作业。"
       },
       {
         "id": "LOG-13-4",
@@ -5027,7 +5100,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "李工",
         "operatorRole": "维修主管",
         "actionLabel": "试车验收通过",
-        "comment": "增压器负荷试车振动与扫气压力全部恢复标定值，验收通过。（核定工时 6h，客户满意度 5 分）"
+        "comment": "增压器负荷试车振动与扫气压力全部恢复标定值，验收通过。（核定工时 6h，客户满意度 5 分，签验：李工）"
       }
     ]
   },
@@ -5037,6 +5110,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-03",
     "componentId": "CP-W46-05",
+    "cylinderUnit": "#2 缸",
+    "engineRunningHours": 12424,
     "faultId": "FT-W46-049",
     "faultLevel": "初级",
     "sparePartsHint": "密封垫片套装(SP-015)×1套",
@@ -5050,7 +5125,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A Wärtsilä 6L46F 的 配气机构—进气阀 发生「进气阀密封渗漏」。Wärtsilä 6L46F 进气阀出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
+    "faultDescription": "远洋轮 A Wärtsilä 6L46F（#2 缸，RH 12424h）的 配气机构—进气阀 发生「进气阀间隙偏移与轻微漏气」。Wärtsilä 6L46F 进气阀：配气机构轻微敲击声，进气阀冷态间隙偏离说明书标准。",
     "priority": "一般",
     "reportedBy": "远洋轮 A · 钱工",
     "planCompleteTime": "2026-11-23 16:15",
@@ -5062,10 +5137,24 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-21 16:45",
     "startedAt": "2026-11-21 17:45",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-21 20:15",
     "acceptedAt": "2026-11-21 22:15",
-    "repairRecord": "已按标准工艺执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
+    "repairRecord": "已按标准工艺对 #2 缸 执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "repairHours": 2,
+    "trialMetrics": {
+      "exhaustTempC": 385,
+      "pmaxBar": 195,
+      "pcompBar": 148,
+      "scavengePressureBar": 2.95,
+      "lubeOilPressureBar": 4.2,
+      "lubeOilTempC": 54
+    },
+    "acceptedBySignature": "李工 · 机务主管 (2/E)（2026-11-21 22:15 电子签验）",
     "satisfactionScore": 5,
     "acceptanceComment": "进气阀更换密封件后试压无渗漏，单缸爆压均衡，验收通过。",
     "rollbackCount": 0,
@@ -5079,7 +5168,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "钱工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）进气阀 存在「进气阀密封渗漏」，已自动匹配【初级】故障等级及备件提示。"
+        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）进气阀 存在「进气阀间隙偏移与轻微漏气」，已自动匹配【初级】故障等级及备件提示。"
       },
       {
         "id": "LOG-14-2",
@@ -5100,8 +5189,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-06",
         "operatorName": "张工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「进气阀密封渗漏」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 #2 缸 开始「进气阀间隙偏移与轻微漏气」拆检作业。"
       },
       {
         "id": "LOG-14-4",
@@ -5123,7 +5212,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "李工",
         "operatorRole": "维修主管",
         "actionLabel": "试车验收通过",
-        "comment": "进气阀更换密封件后试压无渗漏，单缸爆压均衡，验收通过。（核定工时 2h，客户满意度 5 分）"
+        "comment": "进气阀更换密封件后试压无渗漏，单缸爆压均衡，验收通过。（核定工时 2h，客户满意度 5 分，签验：李工）"
       }
     ]
   },
@@ -5133,6 +5222,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-05",
     "componentId": "CP-M40-10",
+    "cylinderUnit": "主滑油管系单元",
+    "engineRunningHours": 6892,
     "faultId": "FT-M40-101",
     "faultLevel": "中级",
     "sparePartsHint": "机油滤器滤芯(SP-014)×1只",
@@ -5146,7 +5237,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "交通艇 B MTU 20V 4000 M93L 的 润滑系统—机油滤器 发生「机油滤器磨损/性能下降」。MTU 20V 4000 M93L 机油滤器运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
+    "faultDescription": "交通艇 B MTU 20V 4000 M93L（主滑油管系单元，RH 6892h）的 润滑系统—机油滤器 发生「双联机油滤器脏堵旁通开启」。MTU 20V 4000 M93L 机油滤器：滤器压差高报、自动反冲洗频繁动作，滑油洁净度下降。",
     "priority": "紧急",
     "reportedBy": "交通艇 B · 冯工",
     "planCompleteTime": "2026-11-23 11:45",
@@ -5158,10 +5249,24 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-21 12:15",
     "startedAt": "2026-11-21 13:15",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-21 17:15",
     "acceptedAt": "2026-11-21 19:15",
-    "repairRecord": "已按标准工艺执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
+    "repairRecord": "已按标准工艺对 主滑油管系单元 执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "repairHours": 3.5,
+    "trialMetrics": {
+      "exhaustTempC": 430,
+      "pmaxBar": 182,
+      "pcompBar": 138,
+      "scavengePressureBar": 2.95,
+      "lubeOilPressureBar": 4.2,
+      "lubeOilTempC": 54
+    },
+    "acceptedBySignature": "李工 · 机务主管 (2/E)（2026-11-21 19:15 电子签验）",
     "satisfactionScore": 4,
     "acceptanceComment": "机油滤器清洗换芯后压差恢复正常区间，验收合格。",
     "rollbackCount": 0,
@@ -5175,7 +5280,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "冯工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）机油滤器 存在「机油滤器磨损/性能下降」，已自动匹配【中级】故障等级及备件提示。"
+        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）机油滤器 存在「双联机油滤器脏堵旁通开启」，已自动匹配【中级】故障等级及备件提示。"
       },
       {
         "id": "LOG-15-2",
@@ -5196,8 +5301,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-07",
         "operatorName": "刘工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 交通艇 B 机舱并按标准工艺开始「机油滤器磨损/性能下降」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 交通艇 B 机舱对 主滑油管系单元 开始「双联机油滤器脏堵旁通开启」拆检作业。"
       },
       {
         "id": "LOG-15-4",
@@ -5219,7 +5324,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "李工",
         "operatorRole": "维修主管",
         "actionLabel": "试车验收通过",
-        "comment": "机油滤器清洗换芯后压差恢复正常区间，验收合格。（核定工时 3.5h，客户满意度 4 分）"
+        "comment": "机油滤器清洗换芯后压差恢复正常区间，验收合格。（核定工时 3.5h，客户满意度 4 分，签验：李工）"
       }
     ]
   },
@@ -5229,6 +5334,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-04",
     "componentId": "CP-G60-07",
+    "cylinderUnit": "#4 缸",
+    "engineRunningHours": 18580,
     "faultId": "FT-G60-019",
     "faultLevel": "初级",
     "sparePartsHint": "密封垫片套装(SP-015)×1套",
@@ -5242,7 +5349,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2 的 燃油喷射—喷油器 发生「喷油器密封渗漏」。MAN B&W 6G60ME-C9.2 喷油器出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
+    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2（#4 缸，RH 18580h）的 燃油喷射—喷油器 发生「喷油器密封垫微渗或轻微滴油」。MAN B&W 6G60ME-C9.2 喷油器：喷油器座回油增多或排气略带黑烟，需校验启阀压力。",
     "priority": "一般",
     "reportedBy": "远洋轮 A · 何工",
     "planCompleteTime": "2026-11-22 14:20",
@@ -5254,10 +5361,24 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-20 14:50",
     "startedAt": "2026-11-20 15:50",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-20 18:50",
     "acceptedAt": "2026-11-20 20:50",
-    "repairRecord": "已按标准工艺执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
+    "repairRecord": "已按标准工艺对 #4 缸 执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "repairHours": 2.5,
+    "trialMetrics": {
+      "exhaustTempC": 342,
+      "pmaxBar": 168,
+      "pcompBar": 132,
+      "scavengePressureBar": 2.65,
+      "lubeOilPressureBar": 4.2,
+      "lubeOilTempC": 54
+    },
+    "acceptedBySignature": "李工 · 机务主管 (2/E)（2026-11-20 20:50 电子签验）",
     "satisfactionScore": 5,
     "acceptanceComment": "【已验收·已复盘归档】喷油器密封垫片更换并复压试车通过，已完成根因复盘。",
     "reviewed": true,
@@ -5272,7 +5393,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "何工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）喷油器 存在「喷油器密封渗漏」，已自动匹配【初级】故障等级及备件提示。"
+        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）喷油器 存在「喷油器密封垫微渗或轻微滴油」，已自动匹配【初级】故障等级及备件提示。"
       },
       {
         "id": "LOG-16-2",
@@ -5293,8 +5414,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-08",
         "operatorName": "吴工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「喷油器密封渗漏」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 #4 缸 开始「喷油器密封垫微渗或轻微滴油」拆检作业。"
       },
       {
         "id": "LOG-16-4",
@@ -5316,7 +5437,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "李工",
         "operatorRole": "维修主管",
         "actionLabel": "试车验收通过（已复盘）",
-        "comment": "【已验收·已复盘归档】喷油器密封垫片更换并复压试车通过，已完成根因复盘。（核定工时 2.5h，客户满意度 5 分）"
+        "comment": "【已验收·已复盘归档】喷油器密封垫片更换并复压试车通过，已完成根因复盘。（核定工时 2.5h，客户满意度 5 分，签验：李工）"
       }
     ]
   },
@@ -5326,6 +5447,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-06",
     "componentId": "CP-W46-12",
+    "cylinderUnit": "空冷器 #1",
+    "engineRunningHours": 12448,
     "faultId": "FT-W46-072",
     "faultLevel": "高级",
     "sparePartsHint": "中冷器总成(SP-WÄR-ASM)×1套；密封垫片套装(SP-015)×1套",
@@ -5347,7 +5470,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A Wärtsilä 6L46F 的 增压系统—中冷器 发生「中冷器卡滞/失效」。Wärtsilä 6L46F 中冷器发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
+    "faultDescription": "远洋轮 A Wärtsilä 6L46F（空冷器 #1，RH 12448h）的 增压系统—中冷器 发生「中冷器冷却芯体穿孔串液失效」。Wärtsilä 6L46F 中冷器：进气歧管进水、排气冒白烟且膨胀水箱失水，须解体更换中冷器总成。",
     "priority": "特急",
     "reportedBy": "远洋轮 A · 赵工",
     "planCompleteTime": "2026-11-21 09:00",
@@ -5359,10 +5482,24 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "高级",
     "dispatchedAt": "2026-11-20 09:30",
     "startedAt": "2026-11-20 10:30",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-20 21:00",
     "acceptedAt": "2026-11-20 23:00",
-    "repairRecord": "已按标准工艺执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
+    "repairRecord": "已按标准工艺对 空冷器 #1 执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "repairHours": 10,
+    "trialMetrics": {
+      "exhaustTempC": 385,
+      "pmaxBar": 195,
+      "pcompBar": 148,
+      "scavengePressureBar": 2.95,
+      "lubeOilPressureBar": 4.2,
+      "lubeOilTempC": 54
+    },
+    "acceptedBySignature": "李工 · 机务主管 (2/E)（2026-11-20 23:00 电子签验）",
     "satisfactionScore": 5,
     "acceptanceComment": "【已验收·已复盘归档】中冷器解体更换总成后75%/100%负荷扫气温降达标，已完成复盘归档。",
     "reviewed": true,
@@ -5377,7 +5514,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "赵工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）中冷器 存在「中冷器卡滞/失效」，已自动匹配【高级】故障等级及备件提示。"
+        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）中冷器 存在「中冷器冷却芯体穿孔串液失效」，已自动匹配【高级】故障等级及备件提示。"
       },
       {
         "id": "LOG-17-2",
@@ -5398,8 +5535,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-01",
         "operatorName": "陈工",
         "operatorRole": "系统管理员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「中冷器卡滞/失效」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 空冷器 #1 开始「中冷器冷却芯体穿孔串液失效」拆检作业。"
       },
       {
         "id": "LOG-17-4",
@@ -5421,7 +5558,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "李工",
         "operatorRole": "维修主管",
         "actionLabel": "试车验收通过（已复盘）",
-        "comment": "【已验收·已复盘归档】中冷器解体更换总成后75%/100%负荷扫气温降达标，已完成复盘归档。（核定工时 10h，客户满意度 5 分）"
+        "comment": "【已验收·已复盘归档】中冷器解体更换总成后75%/100%负荷扫气温降达标，已完成复盘归档。（核定工时 10h，客户满意度 5 分，签验：李工）"
       }
     ]
   },
@@ -5431,6 +5568,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-M40-003",
     "systemId": "SYS-M40-02",
     "componentId": "CP-M40-03",
+    "cylinderUnit": "B8 缸",
+    "engineRunningHours": 6916,
     "faultId": "FT-M40-079",
     "faultLevel": "初级",
     "sparePartsHint": "密封垫片套装(SP-015)×1套",
@@ -5444,7 +5583,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "交通艇 B MTU 20V 4000 M93L 的 曲柄连杆—活塞组件 发生「活塞组件密封渗漏」。MTU 20V 4000 M93L 活塞组件出现局部密封渗漏或轻微压差/温度异常，需及时紧固或更换密封件。",
+    "faultDescription": "交通艇 B MTU 20V 4000 M93L（B8 缸，RH 6916h）的 曲柄连杆—活塞组件 发生「活塞环轻微窜气渗油」。MTU 20V 4000 M93L 活塞组件：扫气箱残油增多、单缸压缩压力 Pc 轻度偏低。",
     "priority": "一般",
     "reportedBy": "交通艇 B · 钱工",
     "planCompleteTime": "2026-11-21 15:35",
@@ -5456,10 +5595,24 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-19 16:05",
     "startedAt": "2026-11-19 17:05",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-19 20:35",
     "acceptedAt": "2026-11-19 22:35",
-    "repairRecord": "已按标准工艺执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
+    "repairRecord": "已按标准工艺对 B8 缸 执行：1.检查渗漏部位与压力；2.紧固连接螺栓；3.更换密封件或垫片；4.复装后试压确认无渗漏",
     "repairHours": 3,
+    "trialMetrics": {
+      "exhaustTempC": 430,
+      "pmaxBar": 182,
+      "pcompBar": 138,
+      "scavengePressureBar": 2.95,
+      "lubeOilPressureBar": 4.2,
+      "lubeOilTempC": 54
+    },
+    "acceptedBySignature": "李工 · 机务主管 (2/E)（2026-11-19 22:35 电子签验）",
     "satisfactionScore": 5,
     "acceptanceComment": "【已验收·已复盘归档】活塞组件密封检修复装，系泊试车无窜气渗漏，已完成复盘归档。",
     "reviewed": true,
@@ -5474,7 +5627,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "钱工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）活塞组件 存在「活塞组件密封渗漏」，已自动匹配【初级】故障等级及备件提示。"
+        "comment": "巡检发现 MTU 20V 4000 M93L（交通艇 B）活塞组件 存在「活塞环轻微窜气渗油」，已自动匹配【初级】故障等级及备件提示。"
       },
       {
         "id": "LOG-18-2",
@@ -5495,8 +5648,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-09",
         "operatorName": "郑工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 交通艇 B 机舱并按标准工艺开始「活塞组件密封渗漏」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 交通艇 B 机舱对 B8 缸 开始「活塞环轻微窜气渗油」拆检作业。"
       },
       {
         "id": "LOG-18-4",
@@ -5518,7 +5671,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "李工",
         "operatorRole": "维修主管",
         "actionLabel": "试车验收通过（已复盘）",
-        "comment": "【已验收·已复盘归档】活塞组件密封检修复装，系泊试车无窜气渗漏，已完成复盘归档。（核定工时 3h，客户满意度 5 分）"
+        "comment": "【已验收·已复盘归档】活塞组件密封检修复装，系泊试车无窜气渗漏，已完成复盘归档。（核定工时 3h，客户满意度 5 分，签验：李工）"
       }
     ]
   },
@@ -5528,6 +5681,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-G60-001",
     "systemId": "SYS-G60-01",
     "componentId": "CP-G60-02",
+    "cylinderUnit": "#1 缸",
+    "engineRunningHours": 18604,
     "faultId": "FT-G60-006",
     "faultLevel": "高级",
     "sparePartsHint": "气缸套总成(SP-MAN-ASM)×1套；密封垫片套装(SP-015)×1套",
@@ -5549,7 +5704,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "充足"
       }
     ],
-    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2 的 机体与缸盖—气缸套 发生「气缸套卡滞/失效」。MAN B&W 6G60ME-C9.2 气缸套发生严重卡滞、失灵或结构性失效，存在停机/降负荷风险，须由高级工程师紧急处置。",
+    "faultDescription": "远洋轮 A MAN B&W 6G60ME-C9.2（#1 缸，RH 18604h）的 机体与缸盖—气缸套 发生「气缸套拉缸擦伤或纵向裂纹」。MAN B&W 6G60ME-C9.2 气缸套：曲轴箱油雾浓度报警、扫气箱高温冒烟，镜检可见严重纵向拉伤或裂纹。",
     "priority": "特急",
     "reportedBy": "远洋轮 A · 冯工",
     "planCompleteTime": "2026-11-20 10:10",
@@ -5561,10 +5716,24 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "高级",
     "dispatchedAt": "2026-11-19 10:40",
     "startedAt": "2026-11-19 11:40",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
     "submittedForTestAt": "2026-11-20 03:10",
     "acceptedAt": "2026-11-20 05:10",
-    "repairRecord": "已按标准工艺执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
+    "repairRecord": "已按标准工艺对 #1 缸 执行：1.紧急停机；2.拆解诊断；3.更换失效总成；4.调试参数；5.试车确认恢复",
     "repairHours": 15,
+    "trialMetrics": {
+      "exhaustTempC": 342,
+      "pmaxBar": 168,
+      "pcompBar": 132,
+      "scavengePressureBar": 2.65,
+      "lubeOilPressureBar": 4.2,
+      "lubeOilTempC": 54
+    },
+    "acceptedBySignature": "陈工 · 轮机长 (C/E)（2026-11-20 05:10 电子签验）",
     "satisfactionScore": 5,
     "acceptanceComment": "气缸套吊缸更换与磨合试车指标优良，船方高度满意，验收闭环。",
     "rollbackCount": 0,
@@ -5578,7 +5747,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "冯工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）气缸套 存在「气缸套卡滞/失效」，已自动匹配【高级】故障等级及备件提示。"
+        "comment": "巡检发现 MAN B&W 6G60ME-C9.2（远洋轮 A）气缸套 存在「气缸套拉缸擦伤或纵向裂纹」，已自动匹配【高级】故障等级及备件提示。"
       },
       {
         "id": "LOG-19-2",
@@ -5599,8 +5768,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-02",
         "operatorName": "李工",
         "operatorRole": "维修主管",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「气缸套卡滞/失效」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 #1 缸 开始「气缸套拉缸擦伤或纵向裂纹」拆检作业。"
       },
       {
         "id": "LOG-19-4",
@@ -5618,11 +5787,11 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "timestamp": "2026-11-20 05:10",
         "fromStatus": "试车中",
         "toStatus": "已验收",
-        "operatorId": "ST-02",
-        "operatorName": "李工",
-        "operatorRole": "维修主管",
+        "operatorId": "ST-01",
+        "operatorName": "陈工",
+        "operatorRole": "系统管理员",
         "actionLabel": "试车验收通过",
-        "comment": "气缸套吊缸更换与磨合试车指标优良，船方高度满意，验收闭环。（核定工时 15h，客户满意度 5 分）"
+        "comment": "气缸套吊缸更换与磨合试车指标优良，船方高度满意，验收闭环。（核定工时 15h，客户满意度 5 分，签验：陈工）"
       }
     ]
   },
@@ -5632,6 +5801,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "engineId": "EQ-W46-002",
     "systemId": "SYS-W46-04",
     "componentId": "CP-W46-08",
+    "cylinderUnit": "#2 缸",
+    "engineRunningHours": 12472,
     "faultId": "FT-W46-059",
     "faultLevel": "中级",
     "sparePartsHint": "喷油泵柱塞偶件(SP-007)×1副",
@@ -5645,7 +5816,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "stockStatus": "偏低"
       }
     ],
-    "faultDescription": "远洋轮 A Wärtsilä 6L46F 的 燃油喷射—喷油泵 发生「喷油泵磨损/性能下降」。Wärtsilä 6L46F 喷油泵运行指标衰减、间隙偏大或磨损加剧，影响单缸/系统热功效率。",
+    "faultDescription": "远洋轮 A Wärtsilä 6L46F（#2 缸，RH 12472h）的 燃油喷射—喷油泵 发生「喷油泵柱塞偶件磨损压力衰减」。Wärtsilä 6L46F 喷油泵：单缸爆发压力 Pmax 偏低、供油量不均，负荷平衡偏差增大。",
     "priority": "紧急",
     "reportedBy": "远洋轮 A · 何工",
     "planCompleteTime": "2026-11-20 16:50",
@@ -5657,7 +5828,12 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
     "assigneeSkillLevel": "中级",
     "dispatchedAt": "2026-11-18 17:20",
     "startedAt": "2026-11-18 18:20",
-    "repairRecord": "已按标准工艺执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
+    "lotoChecklist": [
+      "盘车机已合上并完成挂牌上锁（LOTO）",
+      "起动空气主阀已关闭并彻底泄放残压",
+      "燃油 / 滑油 / 冷却水对应管路已可靠隔离泄压"
+    ],
+    "repairRecord": "已按标准工艺对 #2 缸 执行：1.停机拆检；2.测量磨损量与间隙；3.更换磨损组件；4.复装调整间隙；5.试车验证性能",
     "rollbackCount": 0,
     "logs": [
       {
@@ -5669,7 +5845,7 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorName": "何工",
         "operatorRole": "实习轮机员",
         "actionLabel": "创建维修工单",
-        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）喷油泵 存在「喷油泵磨损/性能下降」，已自动匹配【中级】故障等级及备件提示。"
+        "comment": "巡检发现 Wärtsilä 6L46F（远洋轮 A）喷油泵 存在「喷油泵柱塞偶件磨损压力衰减」，已自动匹配【中级】故障等级及备件提示。"
       },
       {
         "id": "LOG-20-2",
@@ -5690,8 +5866,8 @@ export const SEED_WORK_ORDERS: WorkOrder[] = [
         "operatorId": "ST-10",
         "operatorName": "黄工",
         "operatorRole": "维修人员",
-        "actionLabel": "接单开工",
-        "comment": "已抵达 远洋轮 A 机舱并按标准工艺开始「喷油泵磨损/性能下降」拆检作业。"
+        "actionLabel": "接单开工（LOTO 已核验）",
+        "comment": "已完成 3 项 LOTO 挂牌隔离安全确认，抵达 远洋轮 A 机舱对 #2 缸 开始「喷油泵柱塞偶件磨损压力衰减」拆检作业。"
       }
     ]
   }
