@@ -10,6 +10,9 @@ import {
   validatePlanCompleteTime,
 } from '../utils/stateMachine';
 import { hasPermission } from '../utils/rbac';
+import { SimilarCaseRecommendationPanel } from './SimilarCaseRecommendationPanel';
+import type { FaultDefinition } from '../types';
+import type { SimilarWorkOrderMatch } from '../utils/similarCaseEngine';
 
 interface Props {
   open: boolean;
@@ -271,6 +274,45 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     }
   };
 
+  const handleAdoptFault = (flt: FaultDefinition) => {
+    setEngineId(flt.engineId);
+    setSystemId(flt.systemId);
+    setComponentId(flt.componentId);
+    setFaultId(flt.id);
+    setSparePartsHint(formatSparePartsText(flt.spareParts));
+    const eng = state.engines.find((e) => e.id === flt.engineId);
+    const sys = state.systems.find((s) => s.id === flt.systemId);
+    const cmp = state.components.find((c) => c.id === flt.componentId);
+    if (eng) setEngineRunningHours(String(eng.runningHours));
+    const opts = getCylinderUnitOptions(eng, sys?.name, cmp?.name);
+    if (!cylinderUnit) setCylinderUnit(opts[0] || '#1 缸');
+    if (!faultDescription.trim()) {
+      setFaultDescription(flt.symptomSummary);
+      lastAutoDescRef.current = flt.symptomSummary;
+    }
+    setErrors((prev) => ({
+      ...prev,
+      engineId: '',
+      systemId: '',
+      componentId: '',
+      faultId: '',
+    }));
+  };
+
+  const handleAdoptHistoricalCase = (match: SimilarWorkOrderMatch) => {
+    const wo = match.order;
+    const flt = state.faults.find((f) => f.id === wo.faultId);
+    if (flt) {
+      handleAdoptFault(flt);
+    } else {
+      setEngineId(wo.engineId);
+      setSystemId(wo.systemId);
+      setComponentId(wo.componentId);
+    }
+    if (wo.cylinderUnit) setCylinderUnit(wo.cylinderUnit);
+    if (wo.sparePartsHint) setSparePartsHint(wo.sparePartsHint);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[1px] flex items-center justify-center p-2 sm:p-4 no-print"
@@ -278,14 +320,14 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
       aria-modal="true"
       aria-labelledby="create-wo-title"
     >
-      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-w-[calc(100vw-1rem)] overflow-hidden flex flex-col max-h-[90dvh]">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-w-[calc(100vw-1rem)] overflow-hidden flex flex-col max-h-[92dvh]">
         <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-navy-950 to-navy-800 text-white flex items-center justify-between shrink-0">
           <div className="min-w-0 pr-2">
             <h3 id="create-wo-title" className="text-sm font-bold truncate">
-              新增船用柴油机维修工单（标准建档 · 含缸号与运转小时）
+              新增船用柴油机维修工单（标准建档 · 含 DeepSeek AI 智能相似案例推荐）
             </h3>
             <p className="text-[11px] text-sky-200 mt-0.5 truncate">
-              内置「整机→系统→部件→故障」四级联动，自动匹配故障等级及建议备件清单（按 Esc 关闭）
+              内置「整机→系统→部件→故障」四级联动，右侧填写故障描述即实时推荐相似历史工单与 108 条知识库案例（按 Esc 关闭）
             </p>
           </div>
           <button
@@ -298,10 +340,11 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
           </button>
         </div>
 
+        <div className="grid grid-cols-1 lg:grid-cols-12 overflow-y-auto flex-1 min-h-0">
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto"
+          className="lg:col-span-7 p-4 sm:p-5 space-y-4 text-xs overflow-y-auto border-b lg:border-b-0 lg:border-r border-slate-200"
         >
           {errors.submit && (
             <div
@@ -727,6 +770,21 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
             </button>
           </div>
         </form>
+
+        {/* 右侧：实时 AI 智能故障相似案例推荐面板 */}
+        <div className="lg:col-span-5 p-3.5 sm:p-4 bg-slate-50/90 flex flex-col min-h-[380px]">
+          <SimilarCaseRecommendationPanel
+            queryText={faultDescription}
+            engineId={engineId}
+            systemId={systemId}
+            componentId={componentId}
+            faultId={faultId}
+            onAdoptFault={handleAdoptFault}
+            onAdoptHistoricalCase={handleAdoptHistoricalCase}
+            compact
+          />
+        </div>
+        </div>
       </div>
     </div>
   );

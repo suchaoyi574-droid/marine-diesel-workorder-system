@@ -30,6 +30,11 @@ import {
   resolveEngineArchitecture,
 } from '../utils/digitalTwinStatus';
 import { buildDieselEngine3DScene } from '../utils/dieselEngine3DBuilder';
+import {
+  formatWorkOrderHistoryHours,
+  formatWorkOrderResultMeta,
+  rankSimilarCasesLocally,
+} from '../utils/similarCaseEngine';
 import { computeDashboardKPIs } from '../utils/kpi';
 import {
   UTF8_BOM,
@@ -1059,6 +1064,40 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
 
         built.dispose();
       }
+    });
+
+    it('智能故障相似案例推荐引擎：根据故障现象准确检索历史工单（含已验收/曾返修）与 108 条知识库', () => {
+      const res = rankSimilarCasesLocally({
+        queryText: '高负荷运行涡轮增压器喘振，增压压力波动并伴随积垢效率下降',
+        workOrders: SEED_WORK_ORDERS,
+        faults: SEED_FAULTS,
+        engines: SEED_ENGINES,
+        systems: SEED_SYSTEMS,
+        components: SEED_COMPONENTS,
+      });
+
+      expect(res.workOrderMatches.length).toBeGreaterThan(0);
+      expect(res.faultMatches.length).toBeGreaterThan(0);
+      // 应召回含返修历史的增压器案例 WO-2026-1124-018 及已验收案例 WO-2026-1122-014
+      const matchedNos = res.workOrderMatches.map((m) => m.order.orderNo);
+      expect(
+        matchedNos.some(
+          (no) => no === 'WO-2026-1124-018' || no === 'WO-2026-1122-014'
+        )
+      ).toBe(true);
+
+      const reworkOrder = SEED_WORK_ORDERS.find(
+        (w) => w.orderNo === 'WO-2026-1124-018'
+      )!;
+      const reworkMeta = formatWorkOrderResultMeta(reworkOrder);
+      expect(reworkMeta.label).toContain('曾返修');
+      expect(reworkMeta.tone).toBe('rework');
+
+      const acceptedOrder = SEED_WORK_ORDERS.find(
+        (w) => w.orderNo === 'WO-2026-1122-014'
+      )!;
+      expect(formatWorkOrderResultMeta(acceptedOrder).label).toBe('已验收');
+      expect(formatWorkOrderHistoryHours(acceptedOrder)).toMatch(/h$/);
     });
   });
 });

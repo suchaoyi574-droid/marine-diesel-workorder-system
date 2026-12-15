@@ -9,6 +9,44 @@ const DIST_DIR = path.join(ROOT, 'dist');
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '127.0.0.1';
 
+// 自动加载本地 .env 配置文件（如 DEEPSEEK_API_KEY），不覆盖已有环境变量且绝不入库
+function loadLocalEnvFile() {
+  const envPath = path.join(ROOT, '.env');
+  if (!fs.existsSync(envPath)) return;
+  try {
+    const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      let val = line.slice(eq + 1).trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      if (key && !process.env[key]) {
+        process.env[key] = val;
+      }
+    }
+  } catch {
+    // ignore malformed .env
+  }
+}
+loadLocalEnvFile();
+
+const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
+
+function maskSecretKey(key) {
+  const s = String(key || '').trim();
+  if (!s) return '';
+  if (s.length <= 10) return 'sk-****';
+  return `${s.slice(0, 7)}...${s.slice(-4)}`;
+}
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -26,7 +64,7 @@ function sendJson(res, statusCode, payload) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id, X-Base-Version',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id, X-Base-Version, X-DeepSeek-Key',
     'Cache-Control': 'no-store',
   });
   res.end(body);
@@ -94,7 +132,7 @@ export async function createAppServer({ dbPath } = {}) {
         res.writeHead(204, {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id, X-Base-Version',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Client-Id, X-Base-Version, X-DeepSeek-Key',
         });
         res.end();
         return;
@@ -219,6 +257,135 @@ export async function createAppServer({ dbPath } = {}) {
           sseClients.delete(res);
         });
         return;
+      }
+
+      // ================= DeepSeek AI 智能故障相似案例推荐安全代理 =================
+      if (pathname === '/api/ai/status' && req.method === 'GET') {
+        const key = (process.env.DEEPSEEK_API_KEY || '').trim();
+        const model = (process.env.DEEPSEEK_MODEL || 'deepseek-chat').trim();
+        return sendJson(res, 200, {
+          configured: Boolean(key),
+          provider: 'deepseek',
+          model,
+          maskedKey: maskSecretKey(key),
+        });
+      }
+
+      if (pathname === '/api/ai/test' && req.method === 'POST') {
+        const headerKey = String(req.headers['x-deepseek-key'] || '').trim();
+        const apiKey = headerKey || (process.env.DEEPSEEK_API_KEY || '').trim();
+        const model = (process.env.DEEPSEEK_MODEL || 'deepseek-chat').trim();
+        if (!apiKey) {
+          return sendJson(res, 400, {
+            ok: false,
+            message: '服务端未配置 DEEPSEEK_API_KEY，请在 .env 或界面中填入 API Key。',
+          });
+        }
+        try {
+          const dsResp = await fetch(DEEPSEEK_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: 'system', content: 'Strictly reply JSON: {"ok":true}' },
+                { role: 'user', content: 'ping' },
+              ],
+              response_format: { type: 'json_object' },
+              max_tokens: 24,
+              temperature: 0,
+            }),
+          });
+          if (!dsResp.ok) {
+            const errTxt = await dsResp.text().catch(() => '');
+            return sendJson(res, dsResp.status, {
+              ok: false,
+              message: `DeepSeek 返回 HTTP ${dsResp.status}${errTxt ? `：${errTxt.slice(0, 120)}` : ''}`,
+            });
+          }
+          const dsJson = await dsResp.json();
+          return sendJson(res, 200, {
+            ok: true,
+            model: dsJson.model || model,
+          });
+        } catch (err) {
+          return sendJson(res, 502, {
+            ok: false,
+            message: err instanceof Error ? err.message : '连接 DeepSeek 接口失败',
+          });
+        }
+      }
+
+      if (pathname === '/api/ai/similar-cases' && req.method === 'POST') {
+        const headerKey = String(req.headers['x-deepseek-key'] || '').trim();
+        const apiKey = headerKey || (process.env.DEEPSEEK_API_KEY || '').trim();
+        const model = (process.env.DEEPSEEK_MODEL || 'deepseek-chat').trim();
+        if (!apiKey) {
+          return sendJson(res, 400, {
+            ok: false,
+            message: '未配置 DeepSeek API Key。',
+          });
+        }
+        const body = await readJsonBody(req);
+        if (!body?.queryText || !String(body.queryText).trim()) {
+          return sendJson(res, 400, {
+            ok: false,
+            message: '缺少待分析的故障现象描述。',
+          });
+        }
+
+        const systemPrompt = [
+          '你是拥有 20 年远洋轮机长经验的船用柴油机智能故障诊断专家。',
+          '请根据用户输入的故障现象描述和设备上下文，从给定的「历史维修工单列表（ordersDigest）」和「标准故障知识库候选集（kbDigest）」中找出最相似的案例并计算精准相似度（0~99 的整数）。',
+          '规则：',
+          '1. 只能返回候选集中真实存在的 orderNo 和 code，绝对不能编造单号或编码；',
+          '2. 结合轮机热工机理进行语义理解（例如：排烟温度高/冒黑烟↔喷油器雾化不良/增压器积垢/排气阀卡滞；油压低↔机油泵磨损/滤器压差大；异响敲缸↔活塞环/连杆轴承）；',
+          '3. 严禁输出任何多余解释，严格输出合法 JSON 对象，字段如下：',
+          '{"aiSummary":"2句以内的核心根因判断与优先排查建议（中文）","workOrderMatches":[{"orderNo":"必须来自ordersDigest","similarity":95,"reason":"20字以内相似原因","keyTakeaway":"25字以内历史维修借鉴/防返修提醒"}],"faultMatches":[{"code":"必须来自kbDigest","similarity":94,"reason":"18字以内匹配依据"}]}',
+        ].join('\n');
+
+        try {
+          const dsResp = await fetch(DEEPSEEK_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: JSON.stringify(body) },
+              ],
+              response_format: { type: 'json_object' },
+              temperature: 0.15,
+              max_tokens: 900,
+            }),
+          });
+          if (!dsResp.ok) {
+            const errTxt = await dsResp.text().catch(() => '');
+            return sendJson(res, dsResp.status, {
+              ok: false,
+              message: `DeepSeek 返回 HTTP ${dsResp.status}${errTxt ? `：${errTxt.slice(0, 120)}` : ''}`,
+            });
+          }
+          const dsJson = await dsResp.json();
+          const rawContent = dsJson?.choices?.[0]?.message?.content || '{}';
+          const parsed = JSON.parse(rawContent);
+          return sendJson(res, 200, {
+            ok: true,
+            model: dsJson.model || model,
+            result: parsed,
+          });
+        } catch (err) {
+          return sendJson(res, 502, {
+            ok: false,
+            message: err instanceof Error ? err.message : 'DeepSeek 语义分析调用失败',
+          });
+        }
       }
 
       // ================= REST API =================
