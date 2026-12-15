@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Anchor,
+  Box,
   ChevronDown,
   ChevronRight,
   Cog,
@@ -16,7 +17,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, type QuickCreateDraft } from '../context/AppContext';
 import type {
   EngineModel,
   EquipmentComponent,
@@ -28,6 +29,9 @@ import {
   FaultLevelBadge,
   StatusBadge,
 } from '../components/Badges';
+import { CreateWorkOrderModal } from '../components/CreateWorkOrderModal';
+import { WorkOrderDetailModal } from '../components/WorkOrderDetailModal';
+import { DieselEngineDigitalTwin3D } from '../components/DieselEngineDigitalTwin3D';
 import { getPermissionDenyReason, hasPermission } from '../utils/rbac';
 
 type SelectedNode =
@@ -58,6 +62,12 @@ export const EquipmentPage: React.FC = () => {
     type: 'engine',
     id: state.engines[0]?.id || '',
   });
+  const [show3DTwin, setShow3DTwin] = useState(true);
+  const [localCreateDraft, setLocalCreateDraft] =
+    useState<QuickCreateDraft | null>(null);
+  const [localDetailOrderId, setLocalDetailOrderId] = useState<string | null>(
+    null
+  );
   const [treeSearch, setTreeSearch] = useState('');
   const [expandedEngines, setExpandedEngines] = useState<Set<string>>(
     () => new Set(state.engines.map((e) => e.id))
@@ -517,27 +527,69 @@ export const EquipmentPage: React.FC = () => {
             <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-navy-800 to-sky-700 text-white flex items-center justify-center shadow-sm">
               <FolderTree className="w-4 h-4" />
             </span>
-            船用柴油机设备管理与三级结构台账
+            船用柴油机设备管理与三维数字孪生中心
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            当前在管 <strong className="text-slate-700">{state.engines.length}</strong> 台船用柴油机整机台账，支持「整机 → 一级系统 → 二级部件」三级树状全生命周期维护、PMS 运转小时大修预警与一键快速报修
+            当前在管 <strong className="text-slate-700">{state.engines.length}</strong> 台船用柴油机整机台账，集成交互式三维数字模型（四色健康预警 · 点击查看档案与维修记录 · 点击故障部件直接建单）与三级结构台账
           </p>
         </div>
-        <button
-          type="button"
-          disabled={!canManage}
-          title={!canManage ? denyHint : '新增整机设备台账'}
-          onClick={openCreateEngineModal}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-            canManage
-              ? 'bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-md shadow-navy-900/15'
-              : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
-          }`}
-        >
-          <Plus className="w-4 h-4" />
-          新增整机台账
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="btn-toggle-3d-twin"
+            onClick={() => setShow3DTwin((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+              show3DTwin
+                ? 'bg-slate-900 text-cyan-300 border-slate-800 shadow-sm'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <Box className="w-4 h-4" />
+            {show3DTwin ? '收起三维数字模型' : '展开三维数字模型'}
+          </button>
+          <button
+            type="button"
+            disabled={!canManage}
+            title={!canManage ? denyHint : '新增整机设备台账'}
+            onClick={openCreateEngineModal}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition ${
+              canManage
+                ? 'bg-gradient-to-r from-navy-800 to-sky-700 text-white hover:from-navy-700 hover:to-sky-600 shadow-md shadow-navy-900/15'
+                : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+            新增整机台账
+          </button>
+        </div>
       </div>
+
+      {/* ⭐⭐⭐⭐⭐ 交互式船用柴油机三维数字模型舱（四色健康状态 + 点击查看档案/历史记录 + 点击故障件直接建单 + 三型切换） */}
+      {show3DTwin && state.engines.length > 0 && (
+        <DieselEngineDigitalTwin3D
+          selectedEngineId={selectedEngine?.id || state.engines[0].id}
+          selectedComponentId={
+            selected.type === 'component' ? selected.id : undefined
+          }
+          onSelectEngine={(engId) => {
+            setSelected({ type: 'engine', id: engId });
+            setExpandedEngines((prev) => new Set(prev).add(engId));
+          }}
+          onSelectComponent={(comp) => {
+            setSelected({ type: 'component', id: comp.id });
+            setExpandedEngines((prev) => new Set(prev).add(comp.engineId));
+            setExpandedSystems((prev) => new Set(prev).add(comp.systemId));
+          }}
+          onCreateWorkOrder={(draft) => {
+            if (canCreateOrder) {
+              setLocalCreateDraft(draft);
+            } else {
+              openQuickCreateWorkOrder(draft);
+            }
+          }}
+          onOpenWorkOrderDetail={(orderId) => setLocalDetailOrderId(orderId)}
+        />
+      )}
 
       {/* 在管主机整机台账概览卡片 */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -1410,9 +1462,11 @@ export const EquipmentPage: React.FC = () => {
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
                   {relatedOrders.map((wo) => (
-                    <div
+                    <button
                       key={wo.id}
-                      className="p-2.5 rounded-lg border border-slate-100 bg-slate-50/70 space-y-1"
+                      type="button"
+                      onClick={() => setLocalDetailOrderId(wo.id)}
+                      className="w-full text-left p-2.5 rounded-lg border border-slate-100 bg-slate-50/70 hover:bg-sky-50/60 hover:border-sky-200 transition space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-mono font-semibold text-navy-800">
@@ -1432,7 +1486,7 @@ export const EquipmentPage: React.FC = () => {
                           承修：{wo.assigneeName || '待派单'} · {wo.createdAt}
                         </span>
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -2023,6 +2077,20 @@ export const EquipmentPage: React.FC = () => {
           </div>
         </div>
       )}
+      {/* 设备管理页原地新建维修工单弹窗（点击三维模型红色故障部件即刻弹出，提交后实时变色） */}
+      {canCreateOrder && (
+        <CreateWorkOrderModal
+          open={Boolean(localCreateDraft)}
+          initialDraft={localCreateDraft}
+          onClose={() => setLocalCreateDraft(null)}
+        />
+      )}
+
+      {/* 设备管理页原地查看/流转历史维修工单详情弹窗 */}
+      <WorkOrderDetailModal
+        orderId={localDetailOrderId}
+        onClose={() => setLocalDetailOrderId(null)}
+      />
     </div>
   );
 };

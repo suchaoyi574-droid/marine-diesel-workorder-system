@@ -25,6 +25,11 @@ import {
   filterVisibleWorkOrders,
   hasPermission,
 } from '../utils/rbac';
+import {
+  evaluateComponentHealth,
+  resolveEngineArchitecture,
+} from '../utils/digitalTwinStatus';
+import { buildDieselEngine3DScene } from '../utils/dieselEngine3DBuilder';
 import { computeDashboardKPIs } from '../utils/kpi';
 import {
   UTF8_BOM,
@@ -1019,6 +1024,41 @@ describe('船用柴油机维修工单系统 F1-F9 + 登录认证全流程自动�
       expect(blankRes.summary.wrongCount).toBe(0);
       expect(Object.keys(blankRes.next.attempts)).toHaveLength(0);
       expect(blankRes.next.wrongIds).toHaveLength(0);
+    });
+
+    it('交互式三维数字孪生引擎：三型柴油机均具备专属三维构型、12个可拾取部件及红/橙/黄/绿四色健康联动', () => {
+      const [g60, w46, m40] = SEED_ENGINES;
+      expect(resolveEngineArchitecture(g60)).toBe('two_stroke_crosshead');
+      expect(resolveEngineArchitecture(w46)).toBe('four_stroke_inline');
+      expect(resolveEngineArchitecture(m40)).toBe('four_stroke_v20');
+
+      for (const eng of SEED_ENGINES) {
+        const comps = SEED_COMPONENTS.filter((c) => c.engineId === eng.id);
+        const orders = SEED_WORK_ORDERS.filter((w) => w.engineId === eng.id);
+        const built = buildDieselEngine3DScene(
+          resolveEngineArchitecture(eng),
+          comps
+        );
+        expect(built.componentNodes.size).toBe(12);
+
+        const states = new Set<string>();
+        for (const comp of comps) {
+          const node = built.componentNodes.get(comp.id);
+          expect(node).toBeDefined();
+          expect(node!.interactiveMeshes.length).toBeGreaterThan(0);
+          expect(node!.interactiveMeshes[0].userData.componentId).toBe(comp.id);
+
+          const health = evaluateComponentHealth(comp, eng, orders);
+          states.add(health.state);
+        }
+        // 每台种子柴油机均同时具备 红(fault)、橙(repairing)、黄(maintenance_due)、绿(normal) 四色状态
+        expect(states.has('fault')).toBe(true);
+        expect(states.has('repairing')).toBe(true);
+        expect(states.has('maintenance_due')).toBe(true);
+        expect(states.has('normal')).toBe(true);
+
+        built.dispose();
+      }
     });
   });
 });

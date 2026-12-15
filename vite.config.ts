@@ -180,11 +180,14 @@ export default defineConfig({
     },
   },
   build: {
-    chunkSizeWarningLimit: 650,
+    chunkSizeWarningLimit: 750,
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('three')) {
+              return 'vendor-three';
+            }
             if (id.includes('recharts') || id.includes('d3-')) {
               return 'vendor-charts';
             }
