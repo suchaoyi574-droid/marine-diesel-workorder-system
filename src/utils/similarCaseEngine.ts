@@ -1,3 +1,4 @@
+import { diagnosisPrompt, diagnosisTokenLimit } from './diagnosisPrompt.mjs';
 import type {
   EngineModel,
   EquipmentComponent,
@@ -41,6 +42,7 @@ export interface SimilarFaultMatch {
 export interface SimilarCaseRecommendationResult {
   workOrderMatches: SimilarWorkOrderMatch[];
   faultMatches: SimilarFaultMatch[];
+  repairPlans?: unknown;
   aiSummary?: string;
   engineUsed: 'deepseek-server' | 'deepseek-browser' | 'local-semantic';
   modelLabel: string;
@@ -359,6 +361,9 @@ export function rankSimilarCasesLocally(
 
   // 2. 对 108 条标准故障知识库评分
   const scoredFaults: SimilarFaultMatch[] = input.faults
+    .filter(f => (!input.engineId || f.engineId === input.engineId) &&
+      (!input.systemId || f.systemId === input.systemId) &&
+      (!input.componentId || f.componentId === input.componentId))
     .map((flt) => {
       const eng = engineMap.get(flt.engineId);
       const cmp = componentMap.get(flt.componentId);
@@ -408,6 +413,10 @@ export function rankSimilarCasesLocally(
         reasons.push(`关键词：${sharedConcepts.slice(0, 3).join(' / ')}`);
       }
 
+      if (ctxFlt?.id === flt.id) {
+        score += 0.35;
+        reasons.push('已选标准故障');
+      }
       const pct = Math.round(Math.min(98, Math.max(0, score * 92 + 10)));
       return {
         fault: flt,
@@ -432,7 +441,7 @@ export function rankSimilarCasesLocally(
 }
 
 /**
- * 构造发送给 DeepSeek AI 的紧凑结构化上下文（精炼控制在 ~1200 tokens 内，确保响应快、准确率高）
+ * 构造发送给 DeepSeek AI 的紧凑结构化上下文
  */
 function buildCompactAiPayload(
   input: SimilarCaseSearchInput,
@@ -487,6 +496,8 @@ function buildCompactAiPayload(
     level: f.faultLevel,
     symptom: f.symptomSummary.slice(0, 70),
     hours: f.estimatedHours,
+    steps: f.troubleshootingSteps.slice(0, 150),
+    parts: f.spareParts.map(({ partCode, partName }) => ({ partCode, partName })),
   }));
 
   return {
@@ -505,6 +516,7 @@ function buildCompactAiPayload(
 }
 
 interface DeepSeekStructuredResponse {
+  repairPlans?: unknown;
   aiSummary?: string;
   workOrderMatches?: Array<{
     orderNo: string;
@@ -521,6 +533,7 @@ interface DeepSeekStructuredResponse {
 
 function hydrateAiResult(
   aiJson: DeepSeekStructuredResponse,
+  candidates: ReturnType<typeof buildCompactAiPayload>,
   input: SimilarCaseSearchInput,
   localFallback: SimilarCaseRecommendationResult,
   engineUsed: 'deepseek-server' | 'deepseek-browser',
@@ -528,7 +541,8 @@ function hydrateAiResult(
   latencyMs: number
 ): SimilarCaseRecommendationResult {
   const orderByNo = new Map(input.workOrders.map((w) => [w.orderNo, w]));
-  const faultByCode = new Map(input.faults.map((f) => [f.code, f]));
+  const allowedCodes = new Set(candidates.kbDigest.map(f => f.code));
+  const faultByCode = new Map(input.faults.filter(f => allowedCodes.has(f.code)).map(f => [f.code, f]));
   const faultById = new Map(input.faults.map((f) => [f.id, f]));
   const engineMap = new Map(input.engines.map((e) => [e.id, e]));
   const systemMap = new Map(input.systems.map((s) => [s.id, s]));
@@ -590,6 +604,7 @@ function hydrateAiResult(
       hydratedFaults.length > 0
         ? hydratedFaults.slice(0, input.topFaults ?? 4)
         : localFallback.faultMatches,
+    repairPlans: aiJson.repairPlans,
     aiSummary: aiJson.aiSummary?.trim() || undefined,
     engineUsed,
     modelLabel,
@@ -763,6 +778,7 @@ export async function requestSimilarCaseRecommendation(
       if (resp.ok && data.ok && data.result) {
         return hydrateAiResult(
           data.result as DeepSeekStructuredResponse,
+          compactPayload,
           input,
           localFallback,
           'deepseek-server',
@@ -786,16 +802,6 @@ export async function requestSimilarCaseRecommendation(
   // 通道 2：GitHub Pages / 静态双击版浏览器直连 DeepSeek API（使用用户本地保存的 Key）
   if (browserKey) {
     try {
-      const systemPrompt = [
-        '你是拥有 20 年远洋轮机长经验的船用柴油机智能故障诊断专家。',
-        '请根据用户输入的故障现象描述和设备上下文，从给定的「历史维修工单列表」和「标准故障知识库候选集」中找出最相似的案例并计算精准相似度（0~99 的整数）。',
-        '规则：',
-        '1. 只能返回候选集中真实存在的 orderNo 和 code，绝对不能编造单号或编码；',
-        '2. 结合轮机热工机理进行语义理解（例如：排烟温度高/冒黑烟↔喷油器雾化不良/增压器积垢/排气阀卡滞；油压低↔机油泵磨损/滤器压差大；异响敲缸↔活塞环/连杆轴承）；',
-        '3. 严禁输出任何多余解释，严格输出合法 JSON 对象，字段如下：',
-        '{"aiSummary":"2句以内的核心根因判断与优先排查建议（中文）","workOrderMatches":[{"orderNo":"必须来自输入列表","similarity":95,"reason":"20字以内相似原因","keyTakeaway":"25字以内历史维修借鉴/防返修提醒"}],"faultMatches":[{"code":"必须来自输入列表","similarity":94,"reason":"18字以内匹配依据"}]}',
-      ].join('\n');
-
       const resp = await fetch(DEEPSEEK_ENDPOINT, {
         method: 'POST',
         headers: {
@@ -805,12 +811,12 @@ export async function requestSimilarCaseRecommendation(
         body: JSON.stringify({
           model: DEEPSEEK_DEFAULT_MODEL,
           messages: [
-            { role: 'system', content: systemPrompt },
+            { role: 'system', content: diagnosisPrompt },
             { role: 'user', content: JSON.stringify(compactPayload) },
           ],
           response_format: { type: 'json_object' },
           temperature: 0.15,
-          max_tokens: 900,
+          max_tokens: diagnosisTokenLimit,
         }),
         signal,
       });
@@ -827,6 +833,7 @@ export async function requestSimilarCaseRecommendation(
       const parsed = JSON.parse(rawContent) as DeepSeekStructuredResponse;
       return hydrateAiResult(
         parsed,
+        compactPayload,
         input,
         localFallback,
         'deepseek-browser',

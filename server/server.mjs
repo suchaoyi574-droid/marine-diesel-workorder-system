@@ -1,3 +1,4 @@
+import { diagnosisPrompt, diagnosisTokenLimit } from '../src/utils/diagnosisPrompt.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -337,16 +338,6 @@ export async function createAppServer({ dbPath } = {}) {
           });
         }
 
-        const systemPrompt = [
-          '你是拥有 20 年远洋轮机长经验的船用柴油机智能故障诊断专家。',
-          '请根据用户输入的故障现象描述和设备上下文，从给定的「历史维修工单列表（ordersDigest）」和「标准故障知识库候选集（kbDigest）」中找出最相似的案例并计算精准相似度（0~99 的整数）。',
-          '规则：',
-          '1. 只能返回候选集中真实存在的 orderNo 和 code，绝对不能编造单号或编码；',
-          '2. 结合轮机热工机理进行语义理解（例如：排烟温度高/冒黑烟↔喷油器雾化不良/增压器积垢/排气阀卡滞；油压低↔机油泵磨损/滤器压差大；异响敲缸↔活塞环/连杆轴承）；',
-          '3. 严禁输出任何多余解释，严格输出合法 JSON 对象，字段如下：',
-          '{"aiSummary":"2句以内的核心根因判断与优先排查建议（中文）","workOrderMatches":[{"orderNo":"必须来自ordersDigest","similarity":95,"reason":"20字以内相似原因","keyTakeaway":"25字以内历史维修借鉴/防返修提醒"}],"faultMatches":[{"code":"必须来自kbDigest","similarity":94,"reason":"18字以内匹配依据"}]}',
-        ].join('\n');
-
         try {
           const dsResp = await fetch(DEEPSEEK_API_URL, {
             method: 'POST',
@@ -357,12 +348,12 @@ export async function createAppServer({ dbPath } = {}) {
             body: JSON.stringify({
               model,
               messages: [
-                { role: 'system', content: systemPrompt },
+                { role: 'system', content: diagnosisPrompt },
                 { role: 'user', content: JSON.stringify(body) },
               ],
               response_format: { type: 'json_object' },
               temperature: 0.15,
-              max_tokens: 900,
+              max_tokens: diagnosisTokenLimit,
             }),
           });
           if (!dsResp.ok) {

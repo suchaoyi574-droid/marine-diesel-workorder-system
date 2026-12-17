@@ -1,3 +1,4 @@
+import { RepairPlans } from './RepairPlans';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -454,6 +455,12 @@ export const SimilarCaseRecommendationPanel: React.FC<Props> = ({
               {activeResult.aiSummary}
             </p>
           </div>
+        )}
+
+        {hasQuery && (
+          <RepairPlans result={activeResult} orders={searchableWorkOrders}
+            engineId={engineId} systemId={systemId} componentId={componentId}
+            faultId={faultId} onAdoptFault={onAdoptFault} />
         )}
 
         {!hasQuery ? (

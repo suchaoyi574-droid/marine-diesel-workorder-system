@@ -250,7 +250,7 @@ export const FaultsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* DeepSeek AI 智能故障相似案例推荐诊查台 */}
+      {/* DeepSeek AI 故障分析与维修方案诊查台 */}
       <div
         data-testid="faults-ai-similar-section"
         className="rounded-2xl surface-card overflow-hidden border border-sky-200/80"
@@ -268,7 +268,7 @@ export const FaultsPage: React.FC = () => {
                 </span>
               </h3>
               <p className="text-[11px] text-sky-200/80 mt-0.5">
-                输入机舱现场异常现象描述，右侧自动匹配最相似历史维修案例（含相似度、历史工时、已验收/曾返修结果），点击案例可查看维修记录、备件使用与验收详情
+                输入故障现象，比较各方案的适用条件、建议人员、备件库存和验收要点。点击历史工单可查看维修详情。
               </p>
             </div>
           </div>
