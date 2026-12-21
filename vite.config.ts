@@ -184,6 +184,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // 结构化种子与练习库被工单、知识提炼和练习页面共享。
+          if (id.includes('/src/data/')) return 'maintenance-data';
           if (id.includes('node_modules')) {
             if (id.includes('three')) {
               return 'vendor-three';

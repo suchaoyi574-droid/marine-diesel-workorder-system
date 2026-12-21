@@ -160,7 +160,7 @@ function normalizeText(text: string): string {
     .trim();
 }
 
-function extractBigramsAndTerms(text: string): Set<string> {
+export function extractBigramsAndTerms(text: string): Set<string> {
   const norm = normalizeText(text);
   const tokens = new Set<string>();
   if (!norm) return tokens;
@@ -260,6 +260,7 @@ export function rankSimilarCasesLocally(
 
       const corpus = [
         wo.faultDescription,
+        wo.inspection || '',
         flt?.faultName || '',
         flt?.symptomSummary || '',
         flt?.possibleCauses || '',

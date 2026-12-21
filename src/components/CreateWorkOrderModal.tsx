@@ -11,6 +11,8 @@ import {
 } from '../utils/stateMachine';
 import { hasPermission } from '../utils/rbac';
 import { SimilarCaseRecommendationPanel } from './SimilarCaseRecommendationPanel';
+import { InspectionField, RepairPlanPanel } from './RepairPlanPanel';
+import { generateRepairPlan } from '../utils/repairKnowledge';
 import type { FaultDefinition } from '../types';
 import type { SimilarWorkOrderMatch } from '../utils/similarCaseEngine';
 
@@ -36,6 +38,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   const [faultId, setFaultId] = useState('');
   const [sparePartsHint, setSparePartsHint] = useState('');
   const [faultDescription, setFaultDescription] = useState('');
+  const [inspection, setInspection] = useState('');
   const [priority, setPriority] = useState<Priority>('紧急');
   const [reportedBy, setReportedBy] = useState('');
   const [planCompleteTime, setPlanCompleteTime] = useState('');
@@ -76,6 +79,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     setSystemId(initSysId);
     setComponentId(initCompId);
     setFaultId(initialDraft?.faultId || '');
+    setInspection(initialDraft?.inspection || '');
     setPriority('紧急');
     setReportedBy(`${currentUser.department} - ${currentUser.name}`);
 
@@ -95,7 +99,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
       const flt = state.faults.find((f) => f.id === initialDraft.faultId);
       setSparePartsHint(flt ? formatSparePartsText(flt.spareParts) : '');
       const autoDesc = flt?.symptomSummary || '';
-      setFaultDescription(autoDesc);
+      setFaultDescription(initialDraft.faultDescription || autoDesc);
       lastAutoDescRef.current = autoDesc;
     } else {
       setSparePartsHint('');
@@ -159,7 +163,12 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
 
   if (!open || !canCreateOrder) return null;
 
+  const plan = matchedFault && generateRepairPlan(state, currentUser, {
+    engineId, systemId, componentId, faultId, cylinderUnit, faultDescription, inspection,
+  });
+
   const handleEngineChange = (val: string) => {
+    setInspection('');
     setEngineId(val);
     setSystemId('');
     setComponentId('');
@@ -173,6 +182,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   };
 
   const handleSystemChange = (val: string) => {
+    setInspection('');
     setSystemId(val);
     setComponentId('');
     setFaultId('');
@@ -184,6 +194,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   };
 
   const handleComponentChange = (val: string) => {
+    setInspection('');
     setComponentId(val);
     setFaultId('');
     setSparePartsHint('');
@@ -263,6 +274,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
       faultId,
       sparePartsHint,
       faultDescription,
+      inspection,
       priority,
       reportedBy,
       planCompleteTime,
@@ -275,6 +287,7 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
   };
 
   const handleAdoptFault = (flt: FaultDefinition) => {
+    if (flt.componentId !== componentId || flt.engineId !== engineId) setInspection('');
     setEngineId(flt.engineId);
     setSystemId(flt.systemId);
     setComponentId(flt.componentId);
@@ -285,8 +298,8 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
     const cmp = state.components.find((c) => c.id === flt.componentId);
     if (eng) setEngineRunningHours(String(eng.runningHours));
     const opts = getCylinderUnitOptions(eng, sys?.name, cmp?.name);
-    if (!cylinderUnit) setCylinderUnit(opts[0] || '#1 缸');
-    if (!faultDescription.trim()) {
+    if (!opts.includes(cylinderUnit)) setCylinderUnit(opts[0] || '#1 缸');
+    if (!faultDescription.trim() || faultDescription === lastAutoDescRef.current) {
       setFaultDescription(flt.symptomSummary);
       lastAutoDescRef.current = flt.symptomSummary;
     }
@@ -324,10 +337,10 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
         <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-navy-950 to-navy-800 text-white flex items-center justify-between shrink-0">
           <div className="min-w-0 pr-2">
             <h3 id="create-wo-title" className="text-sm font-bold truncate">
-              新增船用柴油机维修工单（标准建档 · 含 DeepSeek AI 智能相似案例推荐）
+              新增船用柴油机维修工单
             </h3>
             <p className="text-[11px] text-sky-200 mt-0.5 truncate">
-              内置「整机→系统→部件→故障」四级联动，右侧填写故障描述即实时推荐相似历史工单与 108 条知识库案例（按 Esc 关闭）
+              选择标准故障后自动提炼维修知识，提交时随工单保存修理方案草案
             </p>
           </div>
           <button
@@ -687,6 +700,12 @@ export const CreateWorkOrderModal: React.FC<Props> = ({
               </p>
             )}
           </div>
+
+          <InspectionField value={inspection} onChange={setInspection} />
+          {plan && <details className="rounded-xl border border-sky-200 bg-sky-50/50 p-3.5">
+            <summary className="cursor-pointer text-navy-800 font-semibold">知识提炼与生成 · 预览随单保存的修理方案草案</summary>
+            <div className="mt-3"><RepairPlanPanel plan={plan} compact /></div>
+          </details>}
 
           {/* 字段10：报修人 + 要求完成时间 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

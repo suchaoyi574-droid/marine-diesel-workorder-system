@@ -130,10 +130,10 @@ export class MarineDieselDB {
     try {
       const curr = this.getFullState();
       if (!curr?.lastModifiedAt) return;
-      this.versionSnapshots.set(
-        curr.lastModifiedAt,
-        new Map((curr.workOrders || []).map((w) => [w.id, JSON.stringify(w)]))
-      );
+      this.versionSnapshots.set(curr.lastModifiedAt, {
+        orders: new Map(curr.workOrders.map(w => [w.id, JSON.stringify(w)])),
+        faults: JSON.stringify(curr.faults),
+      });
       if (this.versionSnapshots.size > 30) {
         const oldestKey = this.versionSnapshots.keys().next().value;
         this.versionSnapshots.delete(oldestKey);
@@ -367,6 +367,9 @@ export class MarineDieselDB {
     ensureColumn('work_orders', 'repair_rounds_json TEXT');
     ensureColumn('work_orders', 'trial_metrics_json TEXT');
     ensureColumn('work_orders', 'accepted_by_signature TEXT');
+    ensureColumn('faults', 'manual_clauses_json TEXT');
+    ensureColumn('work_orders', 'inspection TEXT');
+    ensureColumn('work_orders', 'repair_plan_json TEXT');
   }
 
   ensureAuthAccountsSynced() {
@@ -546,8 +549,8 @@ export class MarineDieselDB {
         INSERT INTO faults (
           id, code, engine_id, system_id, component_id, fault_name, fault_level,
           symptom_summary, possible_causes, troubleshooting_steps, estimated_hours,
-          spare_parts_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          spare_parts_json, manual_clauses_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const f of state.faults || []) {
         insFault.run(
@@ -562,7 +565,8 @@ export class MarineDieselDB {
           f.possibleCauses || '',
           f.troubleshootingSteps || '',
           Number(f.estimatedHours) || 2,
-          JSON.stringify(f.spareParts || [])
+          JSON.stringify(f.spareParts || []),
+          f.manualClauses ? JSON.stringify(f.manualClauses) : null
         );
       }
 
@@ -597,8 +601,8 @@ export class MarineDieselDB {
           assignee_id, assignee_name, assignee_skill_level, dispatched_at,
           started_at, loto_checklist_json, submitted_for_test_at, accepted_at, repair_record,
           repair_rounds_json, repair_hours, trial_metrics_json, accepted_by_signature, satisfaction_score, acceptance_comment, reviewed,
-          rollback_count, last_rollback_reason
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          rollback_count, last_rollback_reason, inspection, repair_plan_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const insLog = this.db.prepare(`
         INSERT INTO work_order_logs (
@@ -646,7 +650,9 @@ export class MarineDieselDB {
           w.acceptanceComment ?? null,
           w.reviewed ? 1 : 0,
           Number(w.rollbackCount) || 0,
-          w.lastRollbackReason ?? null
+          w.lastRollbackReason ?? null,
+          w.inspection ?? null,
+          w.repairPlan ? JSON.stringify(w.repairPlan) : null
         );
         (w.logs || []).forEach((log, idx) => {
           let lid = log.id || `LOG-${w.id}-${idx + 1}`;
@@ -696,8 +702,8 @@ export class MarineDieselDB {
       return { ok: true, merged: false, lastModifiedAt: saved.lastModifiedAt };
     }
 
-    const baseOrdersMap = this.versionSnapshots.get(baseLastModifiedAt);
-    if (!baseOrdersMap) {
+    const base = this.versionSnapshots.get(baseLastModifiedAt);
+    if (!base) {
       return {
         ok: false,
         conflict: true,
@@ -707,6 +713,16 @@ export class MarineDieselDB {
       };
     }
 
+    // 旧终端只改工单时，不能用旧故障库覆盖另一终端新录入的手册条款。
+    const baseOrdersMap = base.orders;
+    const serverFaults = JSON.stringify(serverState.faults);
+    const clientFaults = JSON.stringify(incomingState.faults);
+    if (serverFaults !== base.faults && clientFaults !== base.faults && clientFaults !== serverFaults) {
+      return {
+        ok: false, conflict: true, conflictedOrderNos: [], serverState,
+        message: '故障库或手册条款已被其他终端修改，请核对最新内容后重试。',
+      };
+    }
     const serverMap = new Map((serverState.workOrders || []).map((w) => [w.id, w]));
     const incomingMap = new Map((incomingState.workOrders || []).map((w) => [w.id, w]));
     const allIds = new Set([
@@ -755,6 +771,7 @@ export class MarineDieselDB {
     const mergedState = {
       ...serverState,
       ...incomingState,
+      faults: clientFaults === base.faults ? serverState.faults : incomingState.faults,
       workOrders: mergedOrders,
     };
     const saved = this.saveFullState(mergedState);
@@ -884,6 +901,7 @@ export class MarineDieselDB {
         troubleshootingSteps: r.troubleshooting_steps,
         estimatedHours: r.estimated_hours,
         spareParts: JSON.parse(r.spare_parts_json || '[]'),
+        ...(r.manual_clauses_json ? { manualClauses: JSON.parse(r.manual_clauses_json) } : {}),
       }));
 
     const personnel = this.db
@@ -986,6 +1004,8 @@ export class MarineDieselDB {
         ...(r.last_rollback_reason
           ? { lastRollbackReason: r.last_rollback_reason }
           : {}),
+        ...(r.inspection ? { inspection: r.inspection } : {}),
+        ...(r.repair_plan_json ? { repairPlan: JSON.parse(r.repair_plan_json) } : {}),
         logs: logsByWo.get(r.id) || [],
       }));
 

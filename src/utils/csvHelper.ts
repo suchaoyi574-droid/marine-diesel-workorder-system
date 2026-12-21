@@ -15,6 +15,7 @@ import type {
   WorkOrderStatus,
 } from '../types';
 import { formatTimestamp } from './stateMachine';
+import { validClauses, validRepairPlan } from './repairKnowledge';
 
 export const UTF8_BOM = '\uFEFF';
 
@@ -206,6 +207,7 @@ export function exportWorkOrdersToCsv(
     '验收意见',
     '创建时间',
     '更新时间',
+    '现场检测',
   ];
 
   const rows = workOrders.map((w) => [
@@ -237,6 +239,7 @@ export function exportWorkOrdersToCsv(
     w.acceptanceComment || '',
     w.createdAt,
     w.updatedAt,
+    w.inspection || '',
   ]);
 
   return buildCsvContent(headers, rows);
@@ -346,6 +349,7 @@ export function exportFaultsToCsv(
     '标准排查步骤',
     '标准工时(h)',
     '备件提示',
+    '手册条款JSON',
   ];
 
   const rows = faults.map((f) => [
@@ -364,6 +368,7 @@ export function exportFaultsToCsv(
     f.troubleshootingSteps,
     f.estimatedHours,
     formatSparePartsText(f.spareParts),
+    f.manualClauses?.length ? JSON.stringify(f.manualClauses) : '',
   ]);
 
   return buildCsvContent(headers, rows);
@@ -589,6 +594,7 @@ export function importWorkOrdersFromCsv(
       spareParts: matchedFault.spareParts || [],
       faultDescription:
         row['故障描述'] || matchedFault.symptomSummary || 'CSV导入工单记录',
+      inspection: row['现场检测']?.trim() || undefined,
       priority,
       reportedBy: row['报修人'] || 'CSV批量导入',
       planCompleteTime: row['要求完成时间'] || now,
@@ -721,6 +727,17 @@ export function importFaultsFromCsv(
       return;
     }
 
+    let manualClauses: FaultDefinition['manualClauses'];
+    if (row['手册条款JSON']?.trim()) {
+      try {
+        const parsed = JSON.parse(row['手册条款JSON']);
+        if (!validClauses(parsed)) throw new Error();
+        manualClauses = parsed;
+      } catch {
+        errors.push(`第 ${lineNo} 行手册条款格式无效，已跳过。`);
+        return;
+      }
+    }
     seenCodes.add(code);
 
     const faultLevel = VALID_LEVELS.includes(row['故障等级'] as FaultLevel)
@@ -735,12 +752,13 @@ export function importFaultsFromCsv(
           .filter(Boolean)
           .map((partStr, idx) => {
             const codeMatch = partStr.match(/\(([^)]+)\)/);
+            const amount = partStr.match(/×\s*(\d+(?:\.\d+)?)\s*(.+)$/);
             return {
               partCode: codeMatch?.[1]?.trim() || `SP-IMP-${index + 1}-${idx + 1}`,
               partName: partStr.replace(/\([^)]*\).*$/, '').trim() || partStr.trim(),
               spec: '标准船用备件',
-              quantity: 1,
-              unit: '套',
+              quantity: Number(amount?.[1]) || 1,
+              unit: amount?.[2].trim() || '套',
               stockStatus: '待核实',
             };
           })
@@ -748,6 +766,7 @@ export function importFaultsFromCsv(
 
     imported.push({
       id: row['故障ID'] || `FLT-IMP-${Date.now()}-${index}`,
+      manualClauses,
       code,
       engineId: engine.id,
       systemId: system.id,
@@ -932,6 +951,9 @@ export function validateBackupJson(
 
     for (let i = 0; i < parsed.faults.length; i += 1) {
       const f = parsed.faults[i] as Partial<FaultDefinition> | null;
+      if (f?.manualClauses !== undefined && !validClauses(f.manualClauses)) {
+        return { valid: false, error: `故障库第 ${i + 1} 行手册条款格式无效。` };
+      }
       if (!f || typeof f !== 'object' || !f.id || !f.faultName || !f.engineId) {
         return {
           valid: false,
@@ -959,6 +981,10 @@ export function validateBackupJson(
     const seenWoIds = new Set<string>();
     for (let i = 0; i < parsed.workOrders.length; i += 1) {
       const w = parsed.workOrders[i] as Partial<WorkOrder> | null;
+      if ((w?.inspection !== undefined && typeof w.inspection !== 'string') ||
+          (w?.repairPlan !== undefined && !validRepairPlan(w.repairPlan))) {
+        return { valid: false, error: `工单第 ${i + 1} 行现场检测或方案格式无效。` };
+      }
       if (
         !w ||
         typeof w !== 'object' ||
