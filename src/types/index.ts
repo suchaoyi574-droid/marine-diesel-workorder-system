@@ -11,6 +11,7 @@ export type MenuKey =
   | 'workorders'
   | 'equipment'
   | 'faults'
+  | 'knowledge'
   | 'practice'
   | 'data_io'
   | 'settings';
@@ -112,6 +113,34 @@ export interface FaultDefinition {
   troubleshootingSteps: string;
   estimatedHours: number;
   spareParts: SparePartItem[];
+  manualClauses?: ManualClause[];
+}
+
+export interface ManualClause {
+  reference: string;
+  evidence: string;
+  operation: string;
+  acceptance: string;
+}
+
+/** 只保存历史工单引用，查看时再按当前用户的数据权限读取原单。 */
+export interface RepairPlan {
+  generatedAt: string;
+  equipment: string;
+  faultCode: string;
+  faultName: string;
+  symptom: string;
+  observations: string[];
+  typicalSymptom: string;
+  possibleCauses: string;
+  steps: string[];
+  checks: string[];
+  manuals: ManualClause[];
+  trainingNote?: { reference: string; content: string };
+  cases: { orderId: string; reason: string }[];
+  estimatedHours: number;
+  skill: FaultLevel;
+  parts: SparePartItem[];
 }
 
 export interface Personnel {
@@ -182,6 +211,8 @@ export interface WorkOrder {
   spareParts: SparePartItem[];
   /** 字段8: 故障现象详细描述与工况参数 */
   faultDescription: string;
+  inspection?: string;
+  repairPlan?: RepairPlan;
   /** 字段9: 紧急程度 */
   priority: Priority;
   /** 字段10: 报修人与要求完成时间 */

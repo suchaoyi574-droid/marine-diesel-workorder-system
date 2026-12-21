@@ -29,6 +29,7 @@ import {
   StatusBadge,
 } from './Badges';
 import { WorkOrderFlowchart } from './WorkOrderFlowchart';
+import { InspectionField, OrderKnowledge } from './RepairPlanPanel';
 import {
   STANDARD_LOTO_CHECKLIST,
   getCylinderUnitOptions,
@@ -75,6 +76,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
   const [editReporter, setEditReporter] = useState('');
   const [editSpareHint, setEditSpareHint] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editInspection, setEditInspection] = useState('');
 
   // 派工与改派表单状态
   const [selectedAssigneeId, setSelectedAssigneeId] = useState('');
@@ -247,6 +249,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
     setEditReporter(order.reportedBy);
     setEditSpareHint(order.sparePartsHint);
     setEditDesc(order.faultDescription);
+    setEditInspection(order.inspection || '');
     setEditMode(true);
     setGuardBanner(null);
   };
@@ -263,6 +266,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
       reportedBy: editReporter,
       sparePartsHint: editSpareHint,
       faultDescription: editDesc,
+      inspection: editInspection,
     });
     if (!res.ok) {
       setGuardBanner(res.message);
@@ -625,6 +629,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"
                   />
                 </div>
+                <InspectionField value={editInspection} onChange={setEditInspection} />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
@@ -692,6 +697,8 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                 </div>
               </div>
             )}
+
+            {!editMode && <OrderKnowledge key={order.id} order={order} />}
 
             {/* 核心业务操作区 */}
             <div className="rounded-xl border-2 border-sky-200 bg-white p-4 space-y-3">
@@ -1567,6 +1574,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
                 </h4>
                 <div className="bg-slate-50 rounded-lg p-2.5 text-slate-700 leading-relaxed break-words [overflow-wrap:anywhere]">
                   {order.faultDescription}
+                  {order.inspection && <span className="block whitespace-pre-line mt-1">现场检测　{order.inspection}</span>}
                 </div>
                 <div className="bg-sky-50/70 border border-sky-100 rounded-lg p-2.5">
                   <div className="text-[11px] font-semibold text-sky-900">
@@ -1703,6 +1711,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
               <td className="border border-black p-2 bg-slate-100 font-bold">故障现象详述</td>
               <td colSpan={3} className="border border-black p-2">
                 {order.faultDescription}
+                {order.inspection && <div className="whitespace-pre-line mt-1">现场检测　{order.inspection}</div>}
               </td>
             </tr>
             <tr>
@@ -1716,7 +1725,7 @@ export const WorkOrderDetailModal: React.FC<Props> = ({ orderId, onClose }) => {
             <tr>
               <td className="border border-black p-2 bg-slate-100 font-bold">维修工艺记录</td>
               <td colSpan={3} className="border border-black p-2">
-                {order.repairRecord || fault?.troubleshootingSteps || '待现场填报'}
+                {order.repairRecord || '待现场填报'}
               </td>
             </tr>
             <tr>

@@ -36,9 +36,9 @@ export const ROLE_META: Record<
 };
 
 export const ROLE_MENU_ACCESS: Record<UserRole, MenuKey[]> = {
-  admin: ['dashboard', 'workorders', 'equipment', 'faults', 'practice', 'data_io', 'settings'],
-  supervisor: ['dashboard', 'workorders', 'equipment', 'faults', 'practice', 'data_io'],
-  technician: ['dashboard', 'workorders', 'equipment', 'faults', 'practice'],
+  admin: ['dashboard', 'workorders', 'equipment', 'faults', 'knowledge', 'practice', 'data_io', 'settings'],
+  supervisor: ['dashboard', 'workorders', 'equipment', 'faults', 'knowledge', 'practice', 'data_io'],
+  technician: ['dashboard', 'workorders', 'equipment', 'faults', 'knowledge', 'practice'],
 };
 
 export const ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {

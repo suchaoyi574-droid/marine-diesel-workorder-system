@@ -73,8 +73,10 @@ import {
   verifyLocalLogin,
 } from '../utils/auth';
 import { formatSparePartsText, triggerBrowserDownload } from '../utils/csvHelper';
+import { generateRepairPlan } from '../utils/repairKnowledge';
 
 export interface CreateWorkOrderInput {
+  inspection?: string;
   engineId: string;
   systemId: string;
   componentId: string;
@@ -89,6 +91,7 @@ export interface CreateWorkOrderInput {
 }
 
 export interface UpdateWorkOrderInput {
+  inspection?: string;
   priority: Priority;
   cylinderUnit?: string;
   engineRunningHours?: number;
@@ -109,6 +112,7 @@ const VALID_MENU_KEYS: MenuKey[] = [
   'workorders',
   'equipment',
   'faults',
+  'knowledge',
   'practice',
   'data_io',
   'settings',
@@ -135,6 +139,8 @@ function writeMenuToHash(menu: MenuKey) {
 }
 
 export interface QuickCreateDraft {
+  faultDescription?: string;
+  inspection?: string;
   engineId?: string;
   systemId?: string;
   componentId?: string;
@@ -233,6 +239,7 @@ interface AppContextValue {
 
   // F3 / F4 / F5 Work orders
   createWorkOrder: (input: CreateWorkOrderInput) => ActionResult<WorkOrder>;
+  refreshRepairPlan: (orderId: string, observation?: string) => ActionResult;
   updateWorkOrder: (
     orderId: string,
     input: UpdateWorkOrderInput
@@ -1044,6 +1051,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             if (!newSysId || !newCmpId) return;
             clonedFaults.push({
               ...f,
+              manualClauses: undefined,
               id: `FLT-${suffix}-${String(idx + 1).padStart(3, '0')}`,
               code: `FT-${suffix}-${String(idx + 1).padStart(3, '0')}`,
               engineId: created.id,
@@ -1395,6 +1403,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           ? input.engineRunningHours
           : targetEngine?.runningHours;
 
+      const repairPlan = generateRepairPlan(stateRef.current, currentUser, input);
+      if (!repairPlan) return { ok: false, message: '设备与故障关联已失效，请重新选择。' };
       const newOrder: WorkOrder = {
         id: `WO-${Date.now()}`,
         orderNo,
@@ -1406,11 +1416,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           : {}),
         ...(recordedRh !== undefined ? { engineRunningHours: recordedRh } : {}),
         faultId: fault.id,
-        faultLevel: fault.faultLevel,
+        faultLevel: repairPlan.skill,
         sparePartsHint:
-          input.sparePartsHint?.trim() || formatSparePartsText(fault.spareParts),
-        spareParts: fault.spareParts,
+          input.sparePartsHint?.trim() || formatSparePartsText(repairPlan.parts),
+        spareParts: repairPlan.parts,
         faultDescription: input.faultDescription.trim(),
+        inspection: input.inspection?.trim() || undefined,
+        repairPlan,
         priority: input.priority,
         reportedBy: input.reportedBy.trim(),
         createdByUserId: currentUser.id,
@@ -1429,7 +1441,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             operatorName: currentUser.name,
             operatorRole: currentUser.roleLabel,
             actionLabel: '创建维修工单',
-            comment: `新建【${fault.faultLevel}】故障工单${input.cylinderUnit ? `（位置：${input.cylinderUnit}）` : ''}，备件提示已自动关联，待派工。`,
+            comment: `新建【${fault.faultLevel}】故障工单${input.cylinderUnit ? `（位置：${input.cylinderUnit}）` : ''}，已依据 ${repairPlan.faultCode} 生成修理方案草案并关联备件，待派工。`,
           },
         ],
       };
@@ -1474,6 +1486,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     [currentUser, state.faults, state.workOrders, state.engines, pushToast]
   );
 
+  const refreshRepairPlan = useCallback((orderId: string, observation = ''): ActionResult => {
+    const current = stateRef.current;
+    const order = current.workOrders.find(w => w.id === orderId);
+    const note = observation.trim();
+    const assigned = order?.status === '维修中' && order.assigneeId === currentUser.id && !!note &&
+      hasPermission(currentUser, 'start_repair');
+    if (!order || order.status === '已验收' || !(hasPermission(currentUser, 'dispatch_workorder') || assigned)) {
+      return { ok: false, message: '无权更新该工单的修理方案。' };
+    }
+    const inspection = [order.inspection, note].filter(Boolean).join('\n') || undefined;
+    const repairPlan = generateRepairPlan(current, currentUser, { ...order, inspection });
+    if (!repairPlan) return { ok: false, message: '设备与标准故障关联已失效，请核对故障库。' };
+    const now = repairPlan.generatedAt;
+    const updated: WorkOrder = {
+      ...order, inspection, repairPlan, updatedAt: now,
+      logs: [...order.logs, {
+        id: 'LOG-PLAN-' + Date.now(), timestamp: now, fromStatus: order.status, toStatus: order.status,
+        operatorId: currentUser.id, operatorName: currentUser.name, operatorRole: currentUser.roleLabel,
+        actionLabel: note ? '补录现场检测并更新草案' : '生成修理方案草案',
+        comment: note || '按最新维修知识更新草案 · ' + repairPlan.faultCode,
+      }],
+    };
+    setState(prev => ({
+      ...prev, lastModifiedAt: now,
+      workOrders: prev.workOrders.map(w => w.id === orderId ? updated : w),
+    }));
+    pushToast('success', '修理方案草案已更新', order.orderNo);
+    return { ok: true, message: '草案已更新' };
+  }, [currentUser, pushToast]);
+
   const updateWorkOrder = useCallback(
     (orderId: string, input: UpdateWorkOrderInput): ActionResult<WorkOrder> => {
       const order = state.workOrders.find((w) => w.id === orderId);
@@ -1510,6 +1552,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
             : order.engineRunningHours,
         sparePartsHint: input.sparePartsHint.trim() || order.sparePartsHint,
         faultDescription: input.faultDescription.trim() || order.faultDescription,
+        inspection: input.inspection === undefined ? order.inspection : input.inspection.trim() || undefined,
         reportedBy: input.reportedBy.trim() || order.reportedBy,
         planCompleteTime: input.planCompleteTime.trim(),
         updatedAt: now,
@@ -1528,6 +1571,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           },
         ],
       };
+      if (updated.faultDescription !== order.faultDescription || updated.inspection !== order.inspection ||
+          updated.cylinderUnit !== order.cylinderUnit) {
+        updated.repairPlan = generateRepairPlan(stateRef.current, currentUser, updated);
+        if (updated.repairPlan) updated.logs[updated.logs.length - 1].comment += ' 已同步更新修理方案草案。';
+      }
       setState((prev) => ({
         ...prev,
         workOrders: prev.workOrders.map((w) => (w.id === orderId ? updated : w)),
@@ -1962,6 +2010,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
               repairRounds: old.repairRounds,
               lotoChecklist: old.lotoChecklist,
               trialMetrics: old.trialMetrics,
+              repairPlan: old.faultId === incoming.faultId && old.engineId === incoming.engineId &&
+                old.componentId === incoming.componentId && old.cylinderUnit === incoming.cylinderUnit &&
+                old.faultDescription === incoming.faultDescription && old.inspection === incoming.inspection
+                ? old.repairPlan : undefined,
               acceptedBySignature: old.acceptedBySignature,
               logs: [...old.logs],
             };
@@ -2351,6 +2403,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     updateFault,
     deleteFault,
     createWorkOrder,
+    refreshRepairPlan,
     updateWorkOrder,
     deleteWorkOrder,
     dispatchWorkOrder,

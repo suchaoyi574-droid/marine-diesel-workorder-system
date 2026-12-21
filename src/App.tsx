@@ -13,6 +13,7 @@ import {
   GraduationCap,
   HardDrive,
   KeyRound,
+  BookOpenText,
   LogOut,
   Menu,
   Plus,
@@ -32,6 +33,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { WorkOrdersPage } from './pages/WorkOrdersPage';
 import { EquipmentPage } from './pages/EquipmentPage';
 import { FaultsPage } from './pages/FaultsPage';
+import { KnowledgePage } from './pages/KnowledgePage';
 import { PracticePage } from './pages/PracticePage';
 import { DataIOPage } from './pages/DataIOPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -67,6 +69,12 @@ const NAV_ITEMS: NavItem[] = [
     label: '故障管理',
     desc: '四级联动诊断与备件库',
     icon: BookOpenCheck,
+  },
+  {
+    key: 'knowledge',
+    label: '知识提炼与生成',
+    desc: '故障研判与修理方案草案',
+    icon: BookOpenText,
   },
   {
     key: 'practice',
@@ -193,6 +201,8 @@ const AppShell: React.FC = () => {
         return <EquipmentPage />;
       case 'faults':
         return <FaultsPage />;
+      case 'knowledge':
+        return <KnowledgePage />;
       case 'practice':
         return <PracticePage />;
       case 'data_io':
